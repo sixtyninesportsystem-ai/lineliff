@@ -1435,17 +1435,41 @@
       return mockApiCall(payload);
     }
 
-    try {
-      // ส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง CORS preflight (OPTIONS) ไปยัง GAS
-      const resp = await fetch(CONFIG.GAS_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
-      return await resp.json();
-    } catch (err) {
-      return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + err.message };
+    // ส่งข้อมูลแบบ Form Parameter (application/x-www-form-urlencoded) ไม่ติด CORS Preflight
+    const formParams = new URLSearchParams();
+    Object.keys(payload || {}).forEach((key) => {
+      const val = payload[key];
+      if (val !== undefined && val !== null) {
+        formParams.append(key, String(val));
+      }
+    });
+
+    const maxAttempts = payload && payload.action === 'checkin' ? 2 : 1;
+    let lastError = null;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const resp = await fetch(CONFIG.GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: formParams.toString()
+        });
+        const data = await resp.json();
+        if (data && data.code === 'BUSY' && attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 1200));
+          continue;
+        }
+        return data;
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+      }
     }
+
+    return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + (lastError ? lastError.message : 'กรุณาลองใหม่') };
   }
 
   function mockApiCall(payload) {
