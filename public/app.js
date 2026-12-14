@@ -3,6 +3,7 @@
 
   const CONFIG = window.APP_CONFIG || {};
   const IS_DEMO =
+    new URLSearchParams(window.location.search).get('demo') === '1' ||
     CONFIG.DEMO_MODE === true ||
     !CONFIG.LIFF_ID ||
     CONFIG.LIFF_ID === 'YOUR_LIFF_ID' ||
@@ -37,13 +38,29 @@
     pendingActionType: null, // 'เข้างาน' | 'ออกงาน'
     todayLogs: [],
     allLogs: [],
-    users: []
+    users: [],
+    adminDailySummary: null
   };
 
   // ==========================================================================
   // Demo Mock Database (Stored in localStorage so changes persist while testing)
   // ==========================================================================
-  const DEMO_STORAGE_KEY = 'puka_attendance_demo_v1';
+  const DEMO_STORAGE_KEY = 'puka_attendance_demo_v3';
+
+  const DEFAULT_SHIFT = {
+    shiftType: 'normal',
+    shiftStart: '08:00',
+    breakStart: '12:00',
+    breakEnd: '13:00',
+    shiftEnd: '17:00'
+  };
+
+  const DEFAULT_COMPENSATION = {
+    payType: 'monthly',
+    basePay: 0,
+    extraPay: 0,
+    otRate: 0
+  };
 
   function createAvatarSvg(label, bg) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="${bg}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="44" font-weight="bold">${label}</text></svg>`;
@@ -69,7 +86,16 @@
           status: 'approved',
           department: 'ฝ่ายผลิต',
           pictureUrl: createAvatarSvg('ก', '#059669'),
-          createdAt: today + ' 07:30:00'
+          createdAt: today + ' 07:30:00',
+          shiftType: 'normal',
+          shiftStart: '08:00',
+          breakStart: '12:00',
+          breakEnd: '13:00',
+          shiftEnd: '17:00',
+          payType: 'daily',
+          basePay: 400,
+          extraPay: 50,
+          otRate: 75
         },
         {
           userId: 'U_DEMO_HR',
@@ -78,7 +104,16 @@
           status: 'approved',
           department: 'ฝ่ายบุคคล (HR)',
           pictureUrl: createAvatarSvg('ม', '#2563eb'),
-          createdAt: today + ' 07:30:00'
+          createdAt: today + ' 07:30:00',
+          shiftType: 'normal',
+          shiftStart: '08:00',
+          breakStart: '12:00',
+          breakEnd: '13:00',
+          shiftEnd: '17:00',
+          payType: 'monthly',
+          basePay: 18000,
+          extraPay: 1500,
+          otRate: 112.5
         },
         {
           userId: 'U_DEMO_ADMIN',
@@ -87,7 +122,16 @@
           status: 'approved',
           department: 'ผู้ดูแลระบบ',
           pictureUrl: createAvatarSvg('ต', '#7c3aed'),
-          createdAt: today + ' 07:30:00'
+          createdAt: today + ' 07:30:00',
+          shiftType: 'normal',
+          shiftStart: '08:00',
+          breakStart: '12:00',
+          breakEnd: '13:00',
+          shiftEnd: '17:00',
+          payType: 'monthly',
+          basePay: 25000,
+          extraPay: 2000,
+          otRate: 150
         },
         {
           userId: 'U_DEMO_PENDING',
@@ -96,10 +140,33 @@
           status: 'pending',
           department: 'คลังสินค้า',
           pictureUrl: createAvatarSvg('บ', '#d97706'),
-          createdAt: today + ' 07:45:00'
+          createdAt: today + ' 07:45:00',
+          shiftType: 'custom',
+          shiftStart: '10:00',
+          breakStart: '14:00',
+          breakEnd: '15:00',
+          shiftEnd: '19:00',
+          payType: 'daily',
+          basePay: 420,
+          extraPay: 0,
+          otRate: 80
         }
       ],
       logs: [
+        {
+          timestamp: today + ' 08:15:00',
+          name: 'กวาง',
+          type: 'เข้างาน',
+          userId: 'U_DEMO_USER',
+          roleLabel: 'ผู้ใช้ทั่วไป',
+          distance: 32,
+          coords: '18.769510, 99.110093',
+          areaStatus: 'อยู่ในพื้นที่',
+          shiftLabel: 'ปกติ 08:00-12:00, 13:00-17:00',
+          timeStatus: 'สาย 15 นาที',
+          otHours: 0,
+          lateMinutes: 15
+        },
         {
           timestamp: today + ' 07:55:12',
           name: 'มิ้นท์',
@@ -107,8 +174,26 @@
           userId: 'U_DEMO_HR',
           roleLabel: 'HR',
           distance: 42,
-          coords: '18.743100, 99.132100',
-          areaStatus: 'อยู่ในพื้นที่'
+          coords: '18.769510, 99.110093',
+          areaStatus: 'อยู่ในพื้นที่',
+          shiftLabel: 'ปกติ 08:00-12:00, 13:00-17:00',
+          timeStatus: 'ตรงเวลา',
+          otHours: 0,
+          lateMinutes: 0
+        },
+        {
+          timestamp: today + ' 18:35:00',
+          name: 'มิ้นท์',
+          type: 'ออกงาน',
+          userId: 'U_DEMO_HR',
+          roleLabel: 'HR',
+          distance: 42,
+          coords: '18.769510, 99.110093',
+          areaStatus: 'อยู่ในพื้นที่',
+          shiftLabel: 'ปกติ 08:00-12:00, 13:00-17:00',
+          timeStatus: 'OT 1.5 ชม.',
+          otHours: 1.5,
+          lateMinutes: 0
         }
       ]
     };
@@ -149,6 +234,7 @@
     userNameDisplay: document.getElementById('userNameDisplay'),
     userRoleTag: document.getElementById('userRoleTag'),
     userDeptDisplay: document.getElementById('userDeptDisplay'),
+    userShiftDisplay: document.getElementById('userShiftDisplay'),
 
     liveClock: document.getElementById('liveClock'),
     liveDate: document.getElementById('liveDate'),
@@ -183,11 +269,26 @@
     allLogsList: document.getElementById('allLogsList'),
 
     subtabUsersBtn: document.getElementById('subtabUsersBtn'),
+    subtabDailyBtn: document.getElementById('subtabDailyBtn'),
     subtabSettingsBtn: document.getElementById('subtabSettingsBtn'),
     adminUsersSection: document.getElementById('adminUsersSection'),
+    adminDailySection: document.getElementById('adminDailySection'),
     adminSettingsSection: document.getElementById('adminSettingsSection'),
     reloadUsersBtn: document.getElementById('reloadUsersBtn'),
     usersList: document.getElementById('usersList'),
+
+    adminHomeAlertCard: document.getElementById('adminHomeAlertCard'),
+    adminHomeAlertList: document.getElementById('adminHomeAlertList'),
+    openAdminSummaryBtn: document.getElementById('openAdminSummaryBtn'),
+
+    adminDailyDate: document.getElementById('adminDailyDate'),
+    reloadAdminDailyBtn: document.getElementById('reloadAdminDailyBtn'),
+    exportAdminDailyCsvBtn: document.getElementById('exportAdminDailyCsvBtn'),
+    adminStatLate: document.getElementById('adminStatLate'),
+    adminStatOtHours: document.getElementById('adminStatOtHours'),
+    adminStatOtPay: document.getElementById('adminStatOtPay'),
+    adminDailyAlertBox: document.getElementById('adminDailyAlertBox'),
+    adminDailyList: document.getElementById('adminDailyList'),
 
     settingsForm: document.getElementById('settingsForm'),
     setLocationName: document.getElementById('setLocationName'),
@@ -288,6 +389,7 @@
 
     state.user = res.user;
     state.todayLogs = res.todayLogs || [];
+    state.adminDailySummary = res.adminDailySummary || null;
 
     if (state.user.status === 'pending') {
       el.pendingMessage.textContent = `สวัสดีคุณ ${state.user.name} บัญชีของคุณกำลังรอ Admin อนุมัติสิทธิ์เข้าใช้งาน`;
@@ -323,6 +425,7 @@
     el.userRoleTag.textContent = `สถานะ: ${roleLabel}`;
     el.userRoleTag.className = `role-tag ${roleClass}`;
     el.userDeptDisplay.textContent = `แผนก: ${u.department || '-'}`;
+    el.userShiftDisplay.textContent = `กะทำงาน: ${formatShiftSummary(u)}`;
 
     el.gpsRadiusLabel.textContent = `รัศมีไม่เกิน ${state.settings.radiusMeters} เมตร`;
 
@@ -335,8 +438,49 @@
     el.navAdmin.classList.toggle('hidden', !isAdmin);
     el.privilegedGpsNote.classList.toggle('hidden', !isPrivileged);
 
+    renderAdminHomeAlerts();
     renderTodayLogs();
     populateSettingsForm();
+  }
+
+  /**
+   * แสดงการ์ดแจ้งเตือนมาสาย / OT ประจำวันบนหน้าแรก (เห็นเฉพาะ Admin เท่านั้น)
+   */
+  function renderAdminHomeAlerts() {
+    if (!state.user || state.user.role !== 'Admin' || !state.adminDailySummary) {
+      el.adminHomeAlertCard.classList.add('hidden');
+      return;
+    }
+
+    const s = state.adminDailySummary;
+    const alerts = s.lateAlerts || [];
+
+    el.adminHomeAlertCard.classList.remove('hidden');
+
+    if (!alerts.length) {
+      el.adminHomeAlertList.innerHTML = `
+        <div class="late-alert-item" style="border-color: #a7f3d0; color: #065f46;">
+          <span>✅ วันนี้ยังไม่มีพนักงานมาสาย</span>
+          <span>OT รวม ${s.totalOtHours} ชม. (${formatMoney(s.totalOtPay)} ฿)</span>
+        </div>
+      `;
+      return;
+    }
+
+    el.adminHomeAlertList.innerHTML = alerts
+      .map(
+        (a) => `
+          <div class="late-alert-item">
+            <div>
+              <strong>${escapeHtml(a.name)}</strong>
+              <span style="color:#991b1b;"> · ${escapeHtml(a.alertText)}</span>
+            </div>
+            <span class="time-status-tag late">แจ้งเตือน</span>
+          </div>
+        `
+      )
+      .join('') +
+      `<div style="font-size:11px; color:#7f1d1d; text-align:right; margin-top:2px;">OT วันนี้รวม ${s.totalOtHours} ชม. (${formatMoney(s.totalOtPay)} บาท)</div>`;
   }
 
   function renderTodayLogs() {
@@ -353,7 +497,7 @@
         return `
           <div class="log-item">
             <div>
-              <div class="log-main">${escapeHtml(item.type)} เวลา ${escapeHtml(timePart.slice(0, 5))} น.</div>
+              <div class="log-main">${escapeHtml(item.type)} เวลา ${escapeHtml(timePart.slice(0, 5))} น. ${renderTimeStatusTag(item.timeStatus)}</div>
               <div class="log-sub">${escapeHtml(item.timestamp)} · ${escapeHtml(item.areaStatus || '')}</div>
             </div>
             <span class="log-badge ${isIn ? 'in' : 'out'}">${escapeHtml(item.type)}</span>
@@ -594,11 +738,12 @@
         const distText = item.distance !== '-' && item.distance !== null && item.distance !== undefined
           ? `${item.distance} ม.`
           : '-';
+        const shiftText = item.shiftLabel ? ` · ${escapeHtml(item.shiftLabel)}` : '';
         return `
           <div class="log-item">
             <div>
-              <div class="log-main">${escapeHtml(item.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(item.roleLabel || '-')})</span></div>
-              <div class="log-sub">${escapeHtml(item.timestamp)} · ${escapeHtml(item.areaStatus || '-')} (${escapeHtml(distText)})</div>
+              <div class="log-main">${escapeHtml(item.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(item.roleLabel || '-')})</span> ${renderTimeStatusTag(item.timeStatus)}</div>
+              <div class="log-sub">${escapeHtml(item.timestamp)} · ${escapeHtml(item.areaStatus || '-')} (${escapeHtml(distText)})${shiftText}</div>
             </div>
             <span class="log-badge ${isIn ? 'in' : 'out'}">${escapeHtml(item.type)}</span>
           </div>
@@ -613,7 +758,7 @@
       return;
     }
 
-    const headers = ['timeStamp', 'ชื่อ', 'ประเภท', 'สิทธิ์ผู้ใช้งาน', 'ระยะทาง (เมตร)', 'สถานะพื้นที่', 'พิกัด GPS'];
+    const headers = ['timeStamp', 'ชื่อ', 'ประเภท', 'สิทธิ์ผู้ใช้งาน', 'ระยะทาง (เมตร)', 'สถานะพื้นที่', 'กะเวลา', 'สถานะเวลา/OT', 'พิกัด GPS'];
     const rows = state.allLogs.map((l) => [
       l.timestamp,
       l.name,
@@ -621,6 +766,8 @@
       l.roleLabel || '',
       l.distance ?? '',
       l.areaStatus || '',
+      l.shiftLabel || '',
+      l.timeStatus || '',
       l.coords || ''
     ]);
 
@@ -669,15 +816,27 @@
     el.usersList.innerHTML = sorted
       .map((u) => {
         const statusText = u.status === 'approved' ? 'อนุมัติแล้ว' : u.status === 'pending' ? 'รออนุมัติ' : 'ระงับใช้งาน';
+        const sType = u.shiftType === 'custom' ? 'custom' : 'normal';
+        const sStart = u.shiftStart || DEFAULT_SHIFT.shiftStart;
+        const bStart = u.breakStart || DEFAULT_SHIFT.breakStart;
+        const bEnd = u.breakEnd || DEFAULT_SHIFT.breakEnd;
+        const sEnd = u.shiftEnd || DEFAULT_SHIFT.shiftEnd;
+        const shiftInfo = calculateShiftWorkInfo(sStart, bStart, bEnd, sEnd);
+        const payType = u.payType === 'daily' ? 'daily' : 'monthly';
+        const basePay = Number(u.basePay || 0);
+        const extraPay = Number(u.extraPay || 0);
+        const otRate = Number(u.otRate || 0);
+
         return `
           <div class="user-row" data-uid="${escapeHtml(u.userId)}">
             <div class="user-row-top">
               <div>
                 <div class="log-main">${escapeHtml(u.name)}</div>
-                <div class="log-sub">แผนก: ${escapeHtml(u.department || '-')} · ID: ${escapeHtml(u.userId.slice(0, 12))}...</div>
+                <div class="log-sub">แผนก: ${escapeHtml(u.department || '-')} · กะ: ${escapeHtml(formatShiftSummary(u))}</div>
               </div>
               <span class="status-pill ${escapeHtml(u.status)}">${statusText}</span>
             </div>
+
             <div class="user-row-actions">
               <select class="form-select user-role-select" style="padding: 6px 8px; font-size: 12px;">
                 <option value="User" ${u.role === 'User' ? 'selected' : ''}>ผู้ใช้ทั่วไป</option>
@@ -689,40 +848,305 @@
                 <option value="pending" ${u.status === 'pending' ? 'selected' : ''}>รออนุมัติ</option>
                 <option value="disabled" ${u.status === 'disabled' ? 'selected' : ''}>ระงับใช้งาน</option>
               </select>
-              <button class="btn btn-primary btn-sm save-user-btn" type="button">บันทึก</button>
             </div>
+
+            <div class="shift-box">
+              <div class="shift-box-label">ตั้งค่ากะเวลาทำงาน (8 ชม./วัน · OT นับเมื่อเกิน 30 นาที)</div>
+              <select class="form-select shift-type-select" style="padding: 6px 8px; font-size: 12px;">
+                <option value="normal" ${sType === 'normal' ? 'selected' : ''}>แบบปกติ (08:00-12:00, พัก 1 ชม., 13:00-17:00)</option>
+                <option value="custom" ${sType === 'custom' ? 'selected' : ''}>แบบกำหนดกะเอง (ครบ 8 ชม.)</option>
+              </select>
+
+              <div class="custom-shift-fields ${sType === 'custom' ? '' : 'hidden'}">
+                <div class="shift-time-grid">
+                  <div class="shift-time-field">
+                    <label>เข้างาน</label>
+                    <input type="time" class="shift-start-input" value="${escapeHtml(sStart)}" />
+                  </div>
+                  <div class="shift-time-field">
+                    <label>พักเริ่ม</label>
+                    <input type="time" class="break-start-input" value="${escapeHtml(bStart)}" />
+                  </div>
+                  <div class="shift-time-field">
+                    <label>พักสิ้นสุด</label>
+                    <input type="time" class="break-end-input" value="${escapeHtml(bEnd)}" />
+                  </div>
+                  <div class="shift-time-field">
+                    <label>เลิกงาน</label>
+                    <input type="time" class="shift-end-input" value="${escapeHtml(sEnd)}" />
+                  </div>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm auto-shift-btn" style="margin-top: 8px; width: 100%;">
+                  ⚡ จัดกะครบ 8 ชม. + พัก 1 ชม. จากเวลาเข้างาน
+                </button>
+              </div>
+
+              <div class="shift-summary-pill ${shiftInfo.isEightHours ? 'ok' : 'warn'}">
+                ${escapeHtml(shiftInfo.summaryText)}
+              </div>
+            </div>
+
+            <div class="payroll-box">
+              <div class="payroll-box-label">💰 ข้อมูลรายได้ &amp; OT (เห็นเฉพาะ Admin)</div>
+              <div class="payroll-grid">
+                <div class="payroll-field">
+                  <label>ประเภทค่าจ้าง</label>
+                  <select class="pay-type-select">
+                    <option value="monthly" ${payType === 'monthly' ? 'selected' : ''}>แบบเงินเดือน</option>
+                    <option value="daily" ${payType === 'daily' ? 'selected' : ''}>แบบรายวัน</option>
+                  </select>
+                </div>
+                <div class="payroll-field">
+                  <label class="base-pay-label">${payType === 'daily' ? 'ค่าแรงรายวัน (บาท)' : 'เงินเดือน (บาท/เดือน)'}</label>
+                  <input type="number" min="0" step="1" class="base-pay-input" value="${basePay}" placeholder="0" />
+                </div>
+                <div class="payroll-field">
+                  <label>เงินพิเศษ (บาท)</label>
+                  <input type="number" min="0" step="1" class="extra-pay-input" value="${extraPay}" placeholder="0" />
+                </div>
+                <div class="payroll-field">
+                  <label>OT (บาท/ชม.)</label>
+                  <input type="number" min="0" step="0.5" class="ot-rate-input" value="${otRate}" placeholder="0" />
+                </div>
+              </div>
+              <div class="payroll-ot-hint">
+                OT ครึ่งชม. คิด 0.5: 0.5 ชม. = ${formatMoney(otRate * 0.5)} ฿ · 1 ชม. = ${formatMoney(otRate)} ฿
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-sm btn-block save-user-btn" type="button">
+              บันทึกข้อมูลพนักงาน
+            </button>
           </div>
         `;
       })
       .join('');
 
-    el.usersList.querySelectorAll('.save-user-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const row = btn.closest('.user-row');
+    el.usersList.querySelectorAll('.user-row').forEach((row) => {
+      const typeSel = row.querySelector('.shift-type-select');
+      const customWrap = row.querySelector('.custom-shift-fields');
+      const startIn = row.querySelector('.shift-start-input');
+      const breakStartIn = row.querySelector('.break-start-input');
+      const breakEndIn = row.querySelector('.break-end-input');
+      const endIn = row.querySelector('.shift-end-input');
+      const summaryPill = row.querySelector('.shift-summary-pill');
+      const autoBtn = row.querySelector('.auto-shift-btn');
+      const payTypeSel = row.querySelector('.pay-type-select');
+      const basePayLabel = row.querySelector('.base-pay-label');
+      const basePayIn = row.querySelector('.base-pay-input');
+      const extraPayIn = row.querySelector('.extra-pay-input');
+      const otRateIn = row.querySelector('.ot-rate-input');
+      const otHint = row.querySelector('.payroll-ot-hint');
+      const saveBtn = row.querySelector('.save-user-btn');
+
+      const refreshSummary = () => {
+        const isNormal = typeSel.value === 'normal';
+        const info = isNormal
+          ? calculateShiftWorkInfo(DEFAULT_SHIFT.shiftStart, DEFAULT_SHIFT.breakStart, DEFAULT_SHIFT.breakEnd, DEFAULT_SHIFT.shiftEnd)
+          : calculateShiftWorkInfo(startIn.value, breakStartIn.value, breakEndIn.value, endIn.value);
+        summaryPill.textContent = info.summaryText;
+        summaryPill.className = 'shift-summary-pill ' + (info.isEightHours ? 'ok' : 'warn');
+      };
+
+      const refreshOtHint = () => {
+        const rate = Math.max(0, Number(otRateIn.value) || 0);
+        otHint.textContent = `OT ครึ่งชม. คิด 0.5: 0.5 ชม. = ${formatMoney(rate * 0.5)} ฿ · 1 ชม. = ${formatMoney(rate)} ฿`;
+      };
+
+      payTypeSel.addEventListener('change', () => {
+        basePayLabel.textContent = payTypeSel.value === 'daily' ? 'ค่าแรงรายวัน (บาท)' : 'เงินเดือน (บาท/เดือน)';
+      });
+
+      otRateIn.addEventListener('input', refreshOtHint);
+
+      typeSel.addEventListener('change', () => {
+        const isCustom = typeSel.value === 'custom';
+        customWrap.classList.toggle('hidden', !isCustom);
+        refreshSummary();
+      });
+
+      [startIn, breakStartIn, breakEndIn, endIn].forEach((inp) => {
+        inp.addEventListener('change', refreshSummary);
+      });
+
+      autoBtn.addEventListener('click', () => {
+        const filled = autoFill8HourShift(startIn.value || '10:00');
+        startIn.value = filled.shiftStart;
+        breakStartIn.value = filled.breakStart;
+        breakEndIn.value = filled.breakEnd;
+        endIn.value = filled.shiftEnd;
+        refreshSummary();
+      });
+
+      saveBtn.addEventListener('click', async () => {
         const targetUserId = row.dataset.uid;
         const role = row.querySelector('.user-role-select').value;
         const status = row.querySelector('.user-status-select').value;
+        const shiftType = typeSel.value;
 
-        btn.disabled = true;
-        btn.textContent = '...';
-        const upd = await apiCall({
-          action: 'updateUser',
-          userId: state.user.userId,
-          targetUserId,
-          role,
-          status
-        });
-        btn.disabled = false;
-        btn.textContent = 'บันทึก';
+        let shiftPayload = {
+          shiftType: 'normal',
+          shiftStart: DEFAULT_SHIFT.shiftStart,
+          breakStart: DEFAULT_SHIFT.breakStart,
+          breakEnd: DEFAULT_SHIFT.breakEnd,
+          shiftEnd: DEFAULT_SHIFT.shiftEnd
+        };
+
+        if (shiftType === 'custom') {
+          const info = calculateShiftWorkInfo(startIn.value, breakStartIn.value, breakEndIn.value, endIn.value);
+          if (!info.valid || !info.isEightHours) {
+            showAlert(
+              'กรุณาตรวจสอบเวลากะ',
+              'กะแบบกำหนดเองต้องตั้งเวลาทำงานรวมให้ครบ 8 ชั่วโมง (กดปุ่ม "จัดกะครบ 8 ชม." เพื่อคำนวณอัตโนมัติได้)',
+              'danger'
+            );
+            return;
+          }
+          shiftPayload = {
+            shiftType: 'custom',
+            shiftStart: startIn.value,
+            breakStart: breakStartIn.value,
+            breakEnd: breakEndIn.value,
+            shiftEnd: endIn.value
+          };
+        }
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'กำลังบันทึก...';
+        const upd = await apiCall(
+          Object.assign(
+            {
+              action: 'updateUser',
+              userId: state.user.userId,
+              targetUserId,
+              role,
+              status,
+              payType: payTypeSel.value,
+              basePay: Math.max(0, Number(basePayIn.value) || 0),
+              extraPay: Math.max(0, Number(extraPayIn.value) || 0),
+              otRate: Math.max(0, Number(otRateIn.value) || 0)
+            },
+            shiftPayload
+          )
+        );
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'บันทึกข้อมูลพนักงาน';
 
         if (!upd.ok) {
           showAlert('อัปเดตไม่สำเร็จ', upd.error || 'เกิดข้อผิดพลาด', 'danger');
           return;
         }
-        showAlert('อัปเดตสำเร็จ', 'บันทึกสิทธิ์และสถานะพนักงานเรียบร้อยแล้ว', 'success');
+        showAlert('อัปเดตสำเร็จ', 'บันทึกสิทธิ์ กะเวลา และข้อมูลรายได้เรียบร้อยแล้ว', 'success');
         await loadUsersList();
       });
     });
+  }
+
+  /**
+   * สรุปรายวันสำหรับ Admin: แจ้งเตือนมาสาย + OT (0.5 ชม.) + รายได้
+   */
+  async function loadAdminDailySummary() {
+    if (!state.user || state.user.role !== 'Admin') return;
+
+    el.adminDailyList.innerHTML = '<div class="empty-state">กำลังโหลดสรุปรายวัน...</div>';
+    const targetDate = el.adminDailyDate.value || getLocalDateIso(new Date());
+    const res = await apiCall({
+      action: 'getDailyAdminSummary',
+      userId: state.user.userId,
+      date: targetDate
+    });
+
+    if (!res.ok || !res.summary) {
+      el.adminDailyList.innerHTML = `<div class="empty-state">${escapeHtml(res.error || 'โหลดสรุปรายวันไม่สำเร็จ')}</div>`;
+      return;
+    }
+
+    const s = res.summary;
+    state.adminDailySummary = s;
+    if (targetDate === getLocalDateIso(new Date())) {
+      renderAdminHomeAlerts();
+    }
+
+    el.adminStatLate.textContent = s.totalLateCount;
+    el.adminStatOtHours.textContent = s.totalOtHours;
+    el.adminStatOtPay.textContent = formatMoney(s.totalOtPay);
+
+    el.adminDailyAlertBox.classList.remove('hidden');
+    if (s.lateAlerts && s.lateAlerts.length) {
+      el.adminDailyAlertBox.className = 'admin-alert-inline';
+      el.adminDailyAlertBox.innerHTML =
+        `<div style="font-weight:700; margin-bottom:6px;">🔔 แจ้งเตือนเวลาเข้างานวันที่ ${escapeHtml(s.date)} (${s.lateAlerts.length} รายการ)</div>` +
+        s.lateAlerts
+          .map((a) => `<div>• <strong>${escapeHtml(a.name)}</strong>: ${escapeHtml(a.alertText)}</div>`)
+          .join('');
+    } else {
+      el.adminDailyAlertBox.className = 'admin-alert-inline all-ok';
+      el.adminDailyAlertBox.textContent = `✅ วันที่ ${s.date} ไม่มีพนักงานมาสาย`;
+    }
+
+    if (!s.items || !s.items.length) {
+      el.adminDailyList.innerHTML = '<div class="empty-state">ไม่พบพนักงานที่อนุมัติแล้ว</div>';
+      return;
+    }
+
+    el.adminDailyList.innerHTML = s.items
+      .map((item) => {
+        const payLabel = item.payType === 'daily'
+          ? `รายวัน ${formatMoney(item.basePay)} ฿`
+          : `เงินเดือน ${formatMoney(item.basePay)} ฿ (เฉลี่ย ${formatMoney(item.dailyBase)} ฿/วัน)`;
+        const statusCls = item.alertType === 'late' || item.alertType === 'missing' ? 'late' : 'ok';
+
+        return `
+          <div class="daily-emp-card">
+            <div class="daily-emp-top">
+              <div>
+                <div class="log-main">${escapeHtml(item.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(item.department)})</span></div>
+                <div class="log-sub">${escapeHtml(item.shiftSummary)}</div>
+              </div>
+              <span class="time-status-tag ${statusCls}">${escapeHtml(item.alertText)}</span>
+            </div>
+            <div class="daily-emp-metrics">
+              <span class="metric-chip">เข้า: ${escapeHtml(item.checkInTime)}</span>
+              <span class="metric-chip">ออก: ${escapeHtml(item.checkOutTime)}</span>
+              <span class="metric-chip ot">OT: ${item.otHours} ชม. (${formatMoney(item.otPay)} ฿)</span>
+              <span class="metric-chip money">${payLabel}</span>
+              ${item.extraPay > 0 ? `<span class="metric-chip money">เงินพิเศษ: ${formatMoney(item.extraPay)} ฿</span>` : ''}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function exportAdminDailyCsv() {
+    const s = state.adminDailySummary;
+    if (!s || !s.items || !s.items.length) {
+      showAlert('ไม่มีข้อมูล', 'ไม่มีข้อมูลสรุปรายวันสำหรับส่งออก CSV', 'danger');
+      return;
+    }
+
+    const headers = [
+      'วันที่', 'ชื่อพนักงาน', 'แผนก', 'กะเวลา', 'เข้างาน', 'ออกงาน',
+      'สาย (นาที)', 'สถานะ', 'OT (ชม.)', 'อัตรา OT (บาท/ชม.)', 'ค่า OT (บาท)',
+      'ประเภทค่าจ้าง', 'ฐานรายได้', 'เงินพิเศษ'
+    ];
+    const rows = s.items.map((it) => [
+      s.date, it.name, it.department, it.shiftSummary, it.checkInTime, it.checkOutTime,
+      it.lateMinutes, it.alertText, it.otHours, it.otRate, it.otPay,
+      it.payType === 'daily' ? 'แบบรายวัน' : 'แบบเงินเดือน', it.basePay, it.extraPay
+    ]);
+
+    const csvLines = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\r\n');
+
+    const blob = new Blob(['\uFEFF' + csvLines], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `admin_payroll_daily_${s.date}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function populateSettingsForm() {
@@ -763,27 +1187,33 @@
         const todayLogs = user
           ? db.logs.filter((l) => l.userId === user.userId && l.timestamp.startsWith(today))
           : [];
+        const isAdmin = user && user.role === 'Admin' && user.status === 'approved';
         return {
           ok: true,
           registered: !!user,
           user,
           settings: db.settings,
-          todayLogs
+          todayLogs,
+          adminDailySummary: isAdmin ? buildDemoDailySummary(db, today) : null
         };
       }
 
       case 'register': {
         const existing = db.users.find((u) => u.userId === payload.userId);
         if (existing) return { ok: true, user: existing };
-        const newUser = {
-          userId: payload.userId,
-          name: payload.name,
-          role: 'User',
-          status: 'pending',
-          department: payload.department || '-',
-          pictureUrl: payload.pictureUrl || createAvatarSvg(payload.name.charAt(0) || 'U', '#06c755'),
-          createdAt: formatDateTimeFull(new Date())
-        };
+        const newUser = Object.assign(
+          {
+            userId: payload.userId,
+            name: payload.name,
+            role: 'User',
+            status: 'pending',
+            department: payload.department || '-',
+            pictureUrl: payload.pictureUrl || createAvatarSvg(payload.name.charAt(0) || 'U', '#06c755'),
+            createdAt: formatDateTimeFull(new Date())
+          },
+          DEFAULT_SHIFT,
+          DEFAULT_COMPENSATION
+        );
         db.users.push(newUser);
         saveDemoDb(db);
         return { ok: true, user: newUser, message: 'ส่งคำขอลงทะเบียนเรียบร้อย กรุณารอ Admin อนุมัติ' };
@@ -807,15 +1237,21 @@
           return { ok: false, code: 'OUT_OF_AREA', error: 'อยู่นอกพื้นที่' };
         }
 
+        const now = new Date();
+        const metrics = evaluateAttendanceMetrics(now, payload.type, user);
         const record = {
-          timestamp: formatDateTimeFull(new Date()),
+          timestamp: formatDateTimeFull(now),
           name: user.name,
           type: payload.type,
           userId: user.userId,
           roleLabel: getRoleLabel(user.role),
           distance: distance !== null ? distance : '-',
           coords: (!isNaN(lat) && !isNaN(lng)) ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : '-',
-          areaStatus
+          areaStatus,
+          shiftLabel: formatShiftSummary(user),
+          timeStatus: metrics.statusText,
+          otHours: metrics.otHours,
+          lateMinutes: metrics.lateMinutes
         };
         db.logs.unshift(record);
         saveDemoDb(db);
@@ -843,8 +1279,24 @@
         if (!target) return { ok: false, error: 'ไม่พบพนักงาน' };
         if (payload.role) target.role = payload.role;
         if (payload.status) target.status = payload.status;
+        if (payload.shiftType) {
+          target.shiftType = payload.shiftType;
+          target.shiftStart = payload.shiftStart || DEFAULT_SHIFT.shiftStart;
+          target.breakStart = payload.breakStart || DEFAULT_SHIFT.breakStart;
+          target.breakEnd = payload.breakEnd || DEFAULT_SHIFT.breakEnd;
+          target.shiftEnd = payload.shiftEnd || DEFAULT_SHIFT.shiftEnd;
+        }
+        if (payload.payType !== undefined) target.payType = payload.payType;
+        if (payload.basePay !== undefined) target.basePay = Number(payload.basePay) || 0;
+        if (payload.extraPay !== undefined) target.extraPay = Number(payload.extraPay) || 0;
+        if (payload.otRate !== undefined) target.otRate = Number(payload.otRate) || 0;
         saveDemoDb(db);
         return { ok: true };
+      }
+
+      case 'getDailyAdminSummary': {
+        const targetDate = payload.date || today;
+        return { ok: true, summary: buildDemoDailySummary(db, targetDate) };
       }
 
       case 'updateSettings': {
@@ -939,21 +1391,39 @@
     el.exportCsvBtn.addEventListener('click', exportLogsToCsv);
 
     // Admin subtabs
+    const setAdminSubtab = (which) => {
+      el.subtabUsersBtn.classList.toggle('active', which === 'users');
+      el.subtabDailyBtn.classList.toggle('active', which === 'daily');
+      el.subtabSettingsBtn.classList.toggle('active', which === 'settings');
+      el.adminUsersSection.classList.toggle('hidden', which !== 'users');
+      el.adminDailySection.classList.toggle('hidden', which !== 'daily');
+      el.adminSettingsSection.classList.toggle('hidden', which !== 'settings');
+    };
+
     el.subtabUsersBtn.addEventListener('click', () => {
-      el.subtabUsersBtn.classList.add('active');
-      el.subtabSettingsBtn.classList.remove('active');
-      el.adminUsersSection.classList.remove('hidden');
-      el.adminSettingsSection.classList.add('hidden');
+      setAdminSubtab('users');
       loadUsersList();
     });
 
+    el.subtabDailyBtn.addEventListener('click', () => {
+      setAdminSubtab('daily');
+      loadAdminDailySummary();
+    });
+
     el.subtabSettingsBtn.addEventListener('click', () => {
-      el.subtabSettingsBtn.classList.add('active');
-      el.subtabUsersBtn.classList.remove('active');
-      el.adminSettingsSection.classList.remove('hidden');
-      el.adminUsersSection.classList.add('hidden');
+      setAdminSubtab('settings');
       populateSettingsForm();
     });
+
+    el.openAdminSummaryBtn.addEventListener('click', () => {
+      switchTab('tabAdmin');
+      setAdminSubtab('daily');
+      loadAdminDailySummary();
+    });
+
+    el.adminDailyDate.value = getLocalDateIso(new Date());
+    el.reloadAdminDailyBtn.addEventListener('click', loadAdminDailySummary);
+    el.exportAdminDailyCsvBtn.addEventListener('click', exportAdminDailyCsv);
 
     el.reloadUsersBtn.addEventListener('click', loadUsersList);
 
@@ -1120,6 +1590,223 @@
     } catch (_) {
       return getLocalDateIso(d);
     }
+  }
+
+  function timeToMinutes(hhmm) {
+    const parts = String(hhmm || '08:00').split(':');
+    if (parts.length < 2) return NaN;
+    return Number(parts[0]) * 60 + Number(parts[1]);
+  }
+
+  function minutesToHHMM(totalMin) {
+    const wrapped = ((totalMin % 1440) + 1440) % 1440;
+    const h = Math.floor(wrapped / 60);
+    const m = wrapped % 60;
+    return `${pad2(h)}:${pad2(m)}`;
+  }
+
+  function formatShiftSummary(user) {
+    const s = (user && user.shiftStart) || DEFAULT_SHIFT.shiftStart;
+    const bs = (user && user.breakStart) || DEFAULT_SHIFT.breakStart;
+    const be = (user && user.breakEnd) || DEFAULT_SHIFT.breakEnd;
+    const e = (user && user.shiftEnd) || DEFAULT_SHIFT.shiftEnd;
+    const prefix = user && user.shiftType === 'custom' ? 'กำหนดเอง' : 'ปกติ';
+    return `${prefix} ${s}-${bs}, ${be}-${e}`;
+  }
+
+  function autoFill8HourShift(startHHMM) {
+    const startMin = timeToMinutes(startHHMM);
+    const validStart = isNaN(startMin) ? 480 : startMin;
+    return {
+      shiftStart: minutesToHHMM(validStart),
+      breakStart: minutesToHHMM(validStart + 240), // +4 ชม.
+      breakEnd: minutesToHHMM(validStart + 300),   // พัก 1 ชม.
+      shiftEnd: minutesToHHMM(validStart + 540)    // +4 ชม. (รวมทำงาน 8 ชม.)
+    };
+  }
+
+  function calculateShiftWorkInfo(sStart, bStart, bEnd, sEnd) {
+    const m1 = timeToMinutes(sStart);
+    const m2 = timeToMinutes(bStart);
+    const m3 = timeToMinutes(bEnd);
+    const m4 = timeToMinutes(sEnd);
+
+    if ([m1, m2, m3, m4].some(isNaN) || !(m1 < m2 && m2 <= m3 && m3 < m4)) {
+      return {
+        valid: false,
+        isEightHours: false,
+        summaryText: 'รูปแบบเวลาไม่ถูกต้อง (ต้องเรียง เข้างาน < พักเริ่ม <= พักสิ้นสุด < เลิกงาน)'
+      };
+    }
+
+    const workMin = (m2 - m1) + (m4 - m3);
+    const breakMin = m3 - m2;
+    const otStartHHMM = minutesToHHMM(m4 + 30);
+    const workHoursText = formatDurationThai(workMin);
+    const breakText = formatDurationThai(breakMin);
+    const isEightHours = workMin === 480;
+
+    return {
+      valid: true,
+      isEightHours,
+      workMin,
+      breakMin,
+      summaryText: isEightHours
+        ? `ทำงาน ${workHoursText} (พัก ${breakText}) · OT นับหลัง ${otStartHHMM} น.`
+        : `รวมทำงาน ${workHoursText} (ต้องครบ 8 ชม.)`
+    };
+  }
+
+  function evaluateAttendanceMetrics(nowDate, type, user) {
+    const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+    const startMin = timeToMinutes((user && user.shiftStart) || DEFAULT_SHIFT.shiftStart);
+    const endMin = timeToMinutes((user && user.shiftEnd) || DEFAULT_SHIFT.shiftEnd);
+
+    if (type === 'เข้างาน') {
+      const lateMin = nowMin - startMin;
+      if (lateMin <= 0) return { statusText: 'ตรงเวลา', otHours: 0, lateMinutes: 0 };
+      return { statusText: `สาย ${formatDurationThai(lateMin)}`, otHours: 0, lateMinutes: lateMin };
+    }
+
+    const diffEnd = nowMin - endMin;
+    if (diffEnd >= 30) {
+      const otHours = Math.floor(diffEnd / 30) * 0.5;
+      return { statusText: `OT ${otHours} ชม.`, otHours, lateMinutes: 0 };
+    }
+    if (diffEnd < 0) {
+      return { statusText: `ออกก่อน ${formatDurationThai(Math.abs(diffEnd))}`, otHours: 0, lateMinutes: 0 };
+    }
+    return { statusText: 'ปกติ', otHours: 0, lateMinutes: 0 };
+  }
+
+  function buildDemoDailySummary(db, targetDate) {
+    const approvedUsers = db.users.filter((u) => u.status === 'approved');
+    const now = new Date();
+    const todayIso = getLocalDateIso(now);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+
+    const items = [];
+    const lateAlerts = [];
+    let totalLateCount = 0;
+    let totalOtHours = 0;
+    let totalOtPay = 0;
+
+    approvedUsers.forEach((u) => {
+      const uLogs = db.logs.filter((l) => l.userId === u.userId && l.timestamp.startsWith(targetDate));
+      const inLogs = uLogs.filter((l) => l.type === 'เข้างาน');
+      const outLogs = uLogs.filter((l) => l.type === 'ออกงาน');
+      const firstIn = inLogs.length ? inLogs[inLogs.length - 1] : null;
+      const lastOut = outLogs.length ? outLogs[0] : null;
+
+      const checkInTime = firstIn ? firstIn.timestamp.split(' ')[1].slice(0, 5) : '';
+      const checkOutTime = lastOut ? lastOut.timestamp.split(' ')[1].slice(0, 5) : '';
+
+      let lateMinutes = 0;
+      if (firstIn) {
+        lateMinutes = firstIn.lateMinutes > 0
+          ? firstIn.lateMinutes
+          : Math.max(0, timeToMinutes(checkInTime) - timeToMinutes(u.shiftStart || DEFAULT_SHIFT.shiftStart));
+      }
+
+      let otHours = 0;
+      if (lastOut) {
+        if (lastOut.otHours > 0) {
+          otHours = lastOut.otHours;
+        } else {
+          const diffOut = timeToMinutes(checkOutTime) - timeToMinutes(u.shiftEnd || DEFAULT_SHIFT.shiftEnd);
+          otHours = diffOut >= 30 ? Math.floor(diffOut / 30) * 0.5 : 0;
+        }
+      }
+
+      const otRate = Number(u.otRate || 0);
+      const basePay = Number(u.basePay || 0);
+      const extraPay = Number(u.extraPay || 0);
+      const otPay = Math.round(otHours * otRate * 100) / 100;
+      const dailyBase = u.payType === 'daily' ? basePay : Math.round((basePay / 30) * 100) / 100;
+
+      let alertType = 'ok';
+      let alertText = firstIn ? 'ตรงเวลา' : 'ยังไม่เข้างาน';
+      if (lateMinutes > 0) {
+        alertType = 'late';
+        alertText = `สาย ${formatDurationThai(lateMinutes)}`;
+        totalLateCount++;
+        lateAlerts.push({
+          userId: u.userId,
+          name: u.name,
+          department: u.department,
+          shiftStart: u.shiftStart,
+          checkInTime,
+          lateMinutes,
+          alertText: `เข้า ${checkInTime} น. (สาย ${formatDurationThai(lateMinutes)})`
+        });
+      } else if (!firstIn && targetDate === todayIso && nowMin > timeToMinutes(u.shiftStart || DEFAULT_SHIFT.shiftStart)) {
+        const overdueMin = nowMin - timeToMinutes(u.shiftStart || DEFAULT_SHIFT.shiftStart);
+        alertType = 'missing';
+        alertText = `ยังไม่เข้างาน (เลย ${formatDurationThai(overdueMin)})`;
+        lateAlerts.push({
+          userId: u.userId,
+          name: u.name,
+          department: u.department,
+          shiftStart: u.shiftStart,
+          checkInTime: '-',
+          lateMinutes: overdueMin,
+          alertText: `ยังไม่ลงเวลาเข้างาน (เลยกะ ${u.shiftStart} น. มาแล้ว ${formatDurationThai(overdueMin)})`
+        });
+      }
+
+      totalOtHours += otHours;
+      totalOtPay += otPay;
+
+      items.push({
+        userId: u.userId,
+        name: u.name,
+        role: u.role,
+        department: u.department,
+        shiftSummary: formatShiftSummary(u),
+        checkInTime: checkInTime || '-',
+        checkOutTime: checkOutTime || '-',
+        lateMinutes,
+        alertType,
+        alertText,
+        otHours,
+        otRate,
+        otPay,
+        payType: u.payType || 'monthly',
+        basePay,
+        dailyBase,
+        extraPay
+      });
+    });
+
+    return {
+      date: targetDate,
+      totalEmployees: approvedUsers.length,
+      totalLateCount,
+      totalOtHours: Math.round(totalOtHours * 10) / 10,
+      totalOtPay: Math.round(totalOtPay * 100) / 100,
+      lateAlerts,
+      items
+    };
+  }
+
+  function formatMoney(num) {
+    return Number(num || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+  }
+
+  function formatDurationThai(totalMinutes) {
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    if (h > 0 && m > 0) return `${h} ชม. ${m} นาที`;
+    if (h > 0) return `${h} ชม.`;
+    return `${m} นาที`;
+  }
+
+  function renderTimeStatusTag(statusText) {
+    if (!statusText) return '';
+    let cls = 'ok';
+    if (statusText.startsWith('OT')) cls = 'ot';
+    else if (statusText.startsWith('สาย') || statusText.startsWith('ออกก่อน')) cls = 'late';
+    return `<span class="time-status-tag ${cls}">${escapeHtml(statusText)}</span>`;
   }
 
   function escapeHtml(str) {

@@ -18,7 +18,7 @@ window.APP_CONFIG = {
 
   // ค่าพิกัดเริ่มต้นของโรงงานปูคา (ใช้เป็นค่า fallback และในโหมดทดสอบ)
   // สามารถแก้ไขค่าจริงได้ในชีต "ตั้งค่า" หรือหน้าจัดการของ Admin
-    DEFAULT_FACTORY: {
+  DEFAULT_FACTORY: {
     locationName: 'โรงงานปูคา',
     latitude: 18.7695104,
     longitude: 99.1100928,

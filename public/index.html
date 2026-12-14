@@ -99,12 +99,22 @@
               <span id="userRoleTag" class="role-tag role-user">สถานะ: ผู้ใช้ทั่วไป</span>
             </div>
             <div class="profile-sub" id="userDeptDisplay">แผนก: -</div>
+            <div class="profile-sub" id="userShiftDisplay">กะทำงาน: ปกติ 08:00-12:00, 13:00-17:00</div>
           </div>
         </div>
       </header>
 
       <!-- แท็บ 1: หน้าหลักลงเวลา (ทุกคน) -->
       <main id="tabAttendance" class="main-content">
+        <!-- แจ้งเตือนมาสาย & OT ประจำวัน (เห็นเฉพาะ Admin เท่านั้น) -->
+        <div id="adminHomeAlertCard" class="card admin-alert-card hidden">
+          <div class="card-title" style="margin-bottom: 8px;">
+            <span style="color: #991b1b;">🔔 แจ้งเตือนประจำวัน (เฉพาะ Admin)</span>
+            <button id="openAdminSummaryBtn" class="btn btn-outline btn-sm" type="button">ดูสรุปรายได้</button>
+          </div>
+          <div id="adminHomeAlertList" class="late-alert-list"></div>
+        </div>
+
         <!-- นาฬิกาเรียลไทม์ -->
         <div class="card clock-display">
           <div class="clock-time" id="liveClock">--:--:--</div>
@@ -211,19 +221,53 @@
       <!-- แท็บ 3: จัดการระบบ (เฉพาะ Admin) -->
       <main id="tabAdmin" class="main-content hidden">
         <div class="card">
-          <div class="admin-subtabs">
-            <button id="subtabUsersBtn" class="subtab-btn active" type="button">จัดการพนักงาน</button>
-            <button id="subtabSettingsBtn" class="subtab-btn" type="button">ตั้งค่าพิกัด GPS</button>
+          <div class="admin-subtabs admin-subtabs-3">
+            <button id="subtabUsersBtn" class="subtab-btn active" type="button">พนักงาน &amp; รายได้</button>
+            <button id="subtabDailyBtn" class="subtab-btn" type="button">สรุปรายวัน/สาย</button>
+            <button id="subtabSettingsBtn" class="subtab-btn" type="button">พิกัด GPS</button>
           </div>
 
-          <!-- จัดการพนักงาน -->
+          <!-- จัดการพนักงาน + กะเวลา + รายได้ (เฉพาะ Admin) -->
           <div id="adminUsersSection">
             <div class="card-title">
-              <span>รายชื่อพนักงาน &amp; อนุมัติสิทธิ์</span>
+              <span>อนุมัติพนักงาน · กะเวลา · รายได้ (เฉพาะ Admin)</span>
               <button id="reloadUsersBtn" class="btn btn-outline btn-sm" type="button">รีโหลด</button>
             </div>
             <div id="usersList" class="log-list">
               <div class="empty-state">กำลังโหลดรายชื่อ...</div>
+            </div>
+          </div>
+
+          <!-- สรุปรายวัน: แจ้งเตือนมาสาย + OT (0.5 ชม.) + รายได้ (เฉพาะ Admin) -->
+          <div id="adminDailySection" class="hidden">
+            <div class="card-title">
+              <span>สรุปเวลาสาย · OT · รายได้รายวัน</span>
+              <button id="exportAdminDailyCsvBtn" class="btn btn-outline btn-sm" type="button">ส่งออก CSV</button>
+            </div>
+
+            <div class="filter-row" style="grid-template-columns: 1fr auto;">
+              <input id="adminDailyDate" class="form-input" type="date" aria-label="เลือกวันที่สรุป" />
+              <button id="reloadAdminDailyBtn" class="btn btn-primary btn-sm" type="button">ดูข้อมูล</button>
+            </div>
+
+            <div class="summary-grid">
+              <div class="summary-box">
+                <div class="summary-num" style="color: #dc2626;" id="adminStatLate">0</div>
+                <div class="summary-label">มาสาย (คน)</div>
+              </div>
+              <div class="summary-box">
+                <div class="summary-num" style="color: #7c3aed;" id="adminStatOtHours">0</div>
+                <div class="summary-label">รวม OT (ชม.)</div>
+              </div>
+              <div class="summary-box">
+                <div class="summary-num" style="color: #059669;" id="adminStatOtPay">0</div>
+                <div class="summary-label">ค่า OT (บาท)</div>
+              </div>
+            </div>
+
+            <div id="adminDailyAlertBox" class="admin-alert-inline hidden"></div>
+            <div id="adminDailyList" class="log-list">
+              <div class="empty-state">กำลังโหลดสรุปรายวัน...</div>
             </div>
           </div>
 
