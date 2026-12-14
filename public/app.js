@@ -762,16 +762,22 @@
         return;
       }
 
+      let lineNotifyNote = '';
       if (res.record) {
         state.todayLogs.unshift(res.record);
         renderTodayLogs();
         // ส่งข้อความยืนยันกลับเข้าแชต LINE OA (ฟรี ไม่เสียโควต้า Push Message)
-        sendLiffAttendanceMessage(res.record).catch(() => {});
+        const sendRes = await sendLiffAttendanceMessage(res.record);
+        if (sendRes && sendRes.sent) {
+          lineNotifyNote = '\n📩 ส่งการ์ดยืนยันเข้าแชต LINE แล้ว';
+        } else if (sendRes && sendRes.reason && !state.isDemo) {
+          lineNotifyNote = `\n(แจ้งเตือนแชต LINE: ${sendRes.reason})`;
+        }
       }
 
       showAlert(
         'บันทึกเวลาสำเร็จ',
-        `${res.record.name} · ${res.record.type} (${res.record.timestamp})`,
+        `${res.record.name} · ${res.record.type} (${res.record.timestamp})${lineNotifyNote}`,
         'success'
       );
     } finally {
@@ -2311,8 +2317,18 @@
    * เงื่อนไข: เปิดผ่านแอป LINE ในห้องแชต และเปิด Scope chat_message.write ใน LINE Developers Console
    */
   async function sendLiffAttendanceMessage(record) {
-    if (state.isDemo || typeof liff === 'undefined' || !liff.isInClient()) {
-      return;
+    if (state.isDemo) {
+      return { sent: false, reason: 'โหมดทดสอบ' };
+    }
+    if (typeof liff === 'undefined') {
+      return { sent: false, reason: 'ไม่พบ LIFF SDK' };
+    }
+    if (!liff.isInClient()) {
+      return { sent: false, reason: 'กรุณาเปิดลิงก์จากในแชตแอป LINE' };
+    }
+    const ctx = liff.getContext ? liff.getContext() : null;
+    if (ctx && ctx.type && !['utou', 'group', 'room'].includes(ctx.type)) {
+      return { sent: false, reason: `ไม่ได้เปิดจากห้องแชต (${ctx.type})` };
     }
 
     const isCheckIn = record.type === 'เข้างาน';
@@ -2403,6 +2419,7 @@
 
     try {
       await liff.sendMessages([flexMessage]);
+      return { sent: true };
     } catch (err) {
       // Fallback เป็นข้อความธรรมดาเผื่อบางกรณี Flex ส่งไม่ผ่าน
       try {
@@ -2412,8 +2429,10 @@
             text: `✅ บันทึก${record.type}สำเร็จ\nชื่อ: ${record.name}\nเวลา: ${record.timestamp}\nสถานะ: ${statusText}\nพื้นที่: ${areaText}`
           }
         ]);
-      } catch (_) {
-        // ข้ามเงียบๆ หากยังไม่ได้เปิด Scope chat_message.write หรือไม่ได้เปิดจากห้องแชต
+        return { sent: true };
+      } catch (err2) {
+        const msg = (err2 && err2.message) || (err && err.message) || 'ส่งข้อความไม่สำเร็จ';
+        return { sent: false, reason: msg };
       }
     }
   }
