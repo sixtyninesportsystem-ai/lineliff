@@ -39,7 +39,10 @@
     todayLogs: [],
     allLogs: [],
     users: [],
-    adminDailySummary: null
+    adminDailySummary: null,
+    myDashMode: 'day',
+    adminDashMode: 'day',
+    adminDashboard: null
   };
 
   // ==========================================================================
@@ -61,6 +64,52 @@
     extraPay: 0,
     otRate: 0
   };
+
+  const BANK_OPTIONS = [
+    'ธนาคารกสิกรไทย (KBank)',
+    'ธนาคารไทยพาณิชย์ (SCB)',
+    'ธนาคารกรุงเทพ (BBL)',
+    'ธนาคารกรุงไทย (KTB)',
+    'ธนาคารกรุงศรีอยุธยา (BAY)',
+    'ธนาคารทหารไทยธนชาต (ttb)',
+    'ธนาคารออมสิน (GSB)',
+    'ธ.ก.ส. (BAAC)',
+    'ธนาคารอาคารสงเคราะห์ (GHB)',
+    'ธนาคารซีไอเอ็มบี ไทย (CIMB)',
+    'ธนาคารยูโอบี (UOB)',
+    'ธนาคารเกียรตินาคินภัทร (KKP)',
+    'ธนาคารแลนด์ แอนด์ เฮ้าส์ (LH Bank)',
+    'ธนาคารทิสโก้ (TISCO)',
+    'พร้อมเพย์ (PromptPay)'
+  ];
+
+  function buildBankOptionsHtml(selected) {
+    const opts = ['<option value="">— ไม่ระบุ —</option>'];
+    BANK_OPTIONS.forEach((b) => {
+      opts.push(`<option value="${escapeHtml(b)}" ${b === selected ? 'selected' : ''}>${escapeHtml(b)}</option>`);
+    });
+    // รองรับชื่อธนาคารเดิมที่ไม่อยู่ในรายการ
+    if (selected && BANK_OPTIONS.indexOf(selected) === -1) {
+      opts.push(`<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>`);
+    }
+    return opts.join('');
+  }
+
+  function cleanBankAccount(val) {
+    return String(val || '').replace(/[^0-9]/g, '');
+  }
+
+  /**
+   * ตรวจข้อมูลบัญชี (เว้นว่างได้ทั้งคู่) คืนค่า error message หรือ '' ถ้าผ่าน
+   */
+  function validateBankInput(bankName, rawAccount) {
+    const acc = cleanBankAccount(rawAccount);
+    if (!bankName && !acc) return '';
+    if (bankName && !acc) return 'กรุณากรอกเลขบัญชี หรือเลือก "ไม่ระบุ" ธนาคาร';
+    if (!bankName && acc) return 'กรุณาเลือกธนาคารของเลขบัญชีนี้';
+    if (acc.length < 10 || acc.length > 15) return 'เลขบัญชี/พร้อมเพย์ต้องมี 10–15 หลัก';
+    return '';
+  }
 
   function createAvatarSvg(label, bg) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="${bg}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="44" font-weight="bold">${label}</text></svg>`;
@@ -95,7 +144,9 @@
           payType: 'daily',
           basePay: 400,
           extraPay: 50,
-          otRate: 75
+          otRate: 75,
+          bankName: 'ธนาคารกสิกรไทย (KBank)',
+          bankAccount: '0123456789'
         },
         {
           userId: 'U_DEMO_HR',
@@ -223,6 +274,8 @@
     registerForm: document.getElementById('registerForm'),
     regName: document.getElementById('regName'),
     regDept: document.getElementById('regDept'),
+    regBank: document.getElementById('regBank'),
+    regBankAccount: document.getElementById('regBankAccount'),
     regSubmitBtn: document.getElementById('regSubmitBtn'),
 
     pendingMessage: document.getElementById('pendingMessage'),
@@ -253,11 +306,27 @@
     todayLogsList: document.getElementById('todayLogsList'),
 
     tabAttendance: document.getElementById('tabAttendance'),
+    tabMyDashboard: document.getElementById('tabMyDashboard'),
     tabReports: document.getElementById('tabReports'),
     tabAdmin: document.getElementById('tabAdmin'),
     navAttendance: document.getElementById('navAttendance'),
+    navMyDashboard: document.getElementById('navMyDashboard'),
     navReports: document.getElementById('navReports'),
     navAdmin: document.getElementById('navAdmin'),
+
+    myDashPeriodLabel: document.getElementById('myDashPeriodLabel'),
+    myDashModeDay: document.getElementById('myDashModeDay'),
+    myDashModeMonth: document.getElementById('myDashModeMonth'),
+    myDashDate: document.getElementById('myDashDate'),
+    myDashMonth: document.getElementById('myDashMonth'),
+    reloadMyDashBtn: document.getElementById('reloadMyDashBtn'),
+    myStatWorkDays: document.getElementById('myStatWorkDays'),
+    myStatLate: document.getElementById('myStatLate'),
+    myStatOtHours: document.getElementById('myStatOtHours'),
+    myStatIncome: document.getElementById('myStatIncome'),
+    myDashIncomeBar: document.getElementById('myDashIncomeBar'),
+    myDashLateInfo: document.getElementById('myDashLateInfo'),
+    myDashDaysList: document.getElementById('myDashDaysList'),
 
     statTotal: document.getElementById('statTotal'),
     statIn: document.getElementById('statIn'),
@@ -281,12 +350,18 @@
     adminHomeAlertList: document.getElementById('adminHomeAlertList'),
     openAdminSummaryBtn: document.getElementById('openAdminSummaryBtn'),
 
+    adminDashModeDay: document.getElementById('adminDashModeDay'),
+    adminDashModeMonth: document.getElementById('adminDashModeMonth'),
     adminDailyDate: document.getElementById('adminDailyDate'),
+    adminDailyMonth: document.getElementById('adminDailyMonth'),
+    adminDashUserFilter: document.getElementById('adminDashUserFilter'),
     reloadAdminDailyBtn: document.getElementById('reloadAdminDailyBtn'),
     exportAdminDailyCsvBtn: document.getElementById('exportAdminDailyCsvBtn'),
+    adminStatWorkDays: document.getElementById('adminStatWorkDays'),
     adminStatLate: document.getElementById('adminStatLate'),
     adminStatOtHours: document.getElementById('adminStatOtHours'),
     adminStatOtPay: document.getElementById('adminStatOtPay'),
+    adminTotalPayrollBar: document.getElementById('adminTotalPayrollBar'),
     adminDailyAlertBox: document.getElementById('adminDailyAlertBox'),
     adminDailyList: document.getElementById('adminDailyList'),
 
@@ -316,6 +391,7 @@
   // ==========================================================================
   async function bootstrap() {
     startClock();
+    el.regBank.innerHTML = buildBankOptionsHtml('');
     bindEvents();
 
     if (state.isDemo) {
@@ -383,6 +459,8 @@
       el.regAvatar.src = state.lineProfile.pictureUrl;
       el.regName.value = state.lineProfile.displayName || '';
       el.regDept.value = '';
+      el.regBank.value = '';
+      el.regBankAccount.value = '';
       showView('register');
       return;
     }
@@ -909,7 +987,7 @@
                   <input type="number" min="0" step="1" class="base-pay-input" value="${basePay}" placeholder="0" />
                 </div>
                 <div class="payroll-field">
-                  <label>เงินพิเศษ (บาท)</label>
+                  <label>เงินพิเศษ (บาท/เดือน)</label>
                   <input type="number" min="0" step="1" class="extra-pay-input" value="${extraPay}" placeholder="0" />
                 </div>
                 <div class="payroll-field">
@@ -919,6 +997,20 @@
               </div>
               <div class="payroll-ot-hint">
                 OT ครึ่งชม. คิด 0.5: 0.5 ชม. = ${formatMoney(otRate * 0.5)} ฿ · 1 ชม. = ${formatMoney(otRate)} ฿
+              </div>
+            </div>
+
+            <div class="payroll-box bank-box">
+              <div class="payroll-box-label">🏦 บัญชีธนาคาร (เห็นเฉพาะ Admin · เว้นว่างได้)</div>
+              <div class="payroll-grid">
+                <div class="payroll-field">
+                  <label>ธนาคาร</label>
+                  <select class="bank-name-select">${buildBankOptionsHtml(u.bankName || '')}</select>
+                </div>
+                <div class="payroll-field">
+                  <label>เลขบัญชี</label>
+                  <input type="text" inputmode="numeric" maxlength="20" class="bank-account-input" value="${escapeHtml(u.bankAccount || '')}" placeholder="ยังไม่ระบุ" />
+                </div>
               </div>
             </div>
 
@@ -999,6 +1091,14 @@
           return;
         }
 
+        const bankName = row.querySelector('.bank-name-select').value;
+        const bankAccount = cleanBankAccount(row.querySelector('.bank-account-input').value);
+        const bankErr = validateBankInput(bankName, bankAccount);
+        if (bankErr) {
+          showAlert('ข้อมูลบัญชีธนาคารไม่ถูกต้อง', bankErr, 'danger');
+          return;
+        }
+
         let shiftPayload = {
           shiftType: 'normal',
           shiftStart: DEFAULT_SHIFT.shiftStart,
@@ -1041,7 +1141,9 @@
               payType: payTypeSel.value,
               basePay: Math.max(0, Number(basePayIn.value) || 0),
               extraPay: Math.max(0, Number(extraPayIn.value) || 0),
-              otRate: Math.max(0, Number(otRateIn.value) || 0)
+              otRate: Math.max(0, Number(otRateIn.value) || 0),
+              bankName,
+              bankAccount
             },
             shiftPayload
           )
@@ -1060,74 +1162,99 @@
   }
 
   /**
-   * สรุปรายวันสำหรับ Admin: แจ้งเตือนมาสาย + OT (0.5 ชม.) + รายได้
+   * แดชบอร์ดส่วนตัว (พนักงานทั่วไป, HR, Admin ดูสรุปของตนเองได้ทั้งรายวันและทั้งเดือน)
    */
-  async function loadAdminDailySummary() {
-    if (!state.user || state.user.role !== 'Admin') return;
+  async function loadMyDashboard() {
+    if (!state.user) return;
+    el.myDashDaysList.innerHTML = '<div class="empty-state">กำลังโหลดข้อมูลสรุป...</div>';
 
-    el.adminDailyList.innerHTML = '<div class="empty-state">กำลังโหลดสรุปรายวัน...</div>';
-    const targetDate = el.adminDailyDate.value || getLocalDateIso(new Date());
+    const mode = state.myDashMode;
+    const dateVal = el.myDashDate.value || getLocalDateIso(new Date());
+    const monthVal = el.myDashMonth.value || dateVal.slice(0, 7);
+
     const res = await apiCall({
-      action: 'getDailyAdminSummary',
+      action: 'getDashboard',
       userId: state.user.userId,
-      date: targetDate
+      scope: 'self',
+      mode,
+      date: dateVal,
+      month: monthVal
     });
 
-    if (!res.ok || !res.summary) {
-      el.adminDailyList.innerHTML = `<div class="empty-state">${escapeHtml(res.error || 'โหลดสรุปรายวันไม่สำเร็จ')}</div>`;
+    if (!res.ok || !res.dashboard) {
+      el.myDashDaysList.innerHTML = `<div class="empty-state">${escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ')}</div>`;
       return;
     }
 
-    const s = res.summary;
-    state.adminDailySummary = s;
-    if (targetDate === getLocalDateIso(new Date())) {
-      renderAdminHomeAlerts();
-    }
+    const d = res.dashboard;
+    const me = (d.employees && d.employees[0]) || { workDays: 0, lateDays: 0, lateMinutes: 0, otHours: 0, days: [] };
 
-    el.adminStatLate.textContent = s.totalLateCount;
-    el.adminStatOtHours.textContent = s.totalOtHours;
-    el.adminStatOtPay.textContent = formatMoney(s.totalOtPay);
+    el.myDashPeriodLabel.textContent = mode === 'month' ? `เดือน ${d.period}` : `วันที่ ${d.period}`;
+    el.myStatWorkDays.textContent = me.workDays;
+    el.myStatLate.textContent = me.lateDays;
+    el.myStatOtHours.textContent = me.otHours;
+    el.myStatIncome.textContent = formatMoney(me.estimatedPay || 0);
 
-    el.adminDailyAlertBox.classList.remove('hidden');
-    if (s.lateAlerts && s.lateAlerts.length) {
-      el.adminDailyAlertBox.className = 'admin-alert-inline';
-      el.adminDailyAlertBox.innerHTML =
-        `<div style="font-weight:700; margin-bottom:6px;">🔔 แจ้งเตือนเวลาเข้างานวันที่ ${escapeHtml(s.date)} (${s.lateAlerts.length} รายการ)</div>` +
-        s.lateAlerts
-          .map((a) => `<div>• <strong>${escapeHtml(a.name)}</strong>: ${escapeHtml(a.alertText)}</div>`)
-          .join('');
+    // สรุปรายได้ของช่วงที่เลือก (ดูได้อย่างเดียว — Admin เป็นผู้กำหนดอัตรา)
+    if (me.workDays > 0 || (mode === 'month' && (me.estimatedPay || 0) > 0)) {
+      const isDaily = me.payType === 'daily';
+      const baseLabel = isDaily
+        ? `ค่าแรง ${me.workDays} วัน × ${formatMoney(me.basePay)} ฿`
+        : (mode === 'month' ? 'เงินเดือน' : 'เงินเดือนเฉลี่ย/วัน');
+      const parts = [`${baseLabel} = ${formatMoney(me.baseEarned || 0)} ฿`];
+      if ((me.otPay || 0) > 0) parts.push(`OT ${me.otHours} ชม. = ${formatMoney(me.otPay)} ฿`);
+      if ((me.extraEarned || 0) > 0) parts.push(`เงินพิเศษ = ${formatMoney(me.extraEarned)} ฿`);
+
+      el.myDashIncomeBar.classList.remove('hidden');
+      el.myDashIncomeBar.innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:2px;">
+          <span>💰 รายได้${mode === 'month' ? 'ทั้งเดือน' : 'วันนี้'} (ประมาณการ)</span>
+          <span style="font-size:11px; font-weight:500; color:#6d28d9;">${escapeHtml(parts.join(' · '))}</span>
+        </div>
+        <span style="font-size:16px;">${formatMoney(me.estimatedPay || 0)} ฿</span>
+      `;
     } else {
-      el.adminDailyAlertBox.className = 'admin-alert-inline all-ok';
-      el.adminDailyAlertBox.textContent = `✅ วันที่ ${s.date} ไม่มีพนักงานมาสาย`;
+      el.myDashIncomeBar.classList.add('hidden');
     }
 
-    if (!s.items || !s.items.length) {
-      el.adminDailyList.innerHTML = '<div class="empty-state">ไม่พบพนักงานที่อนุมัติแล้ว</div>';
+    el.myDashLateInfo.classList.remove('hidden');
+    if (me.lateMinutes > 0) {
+      el.myDashLateInfo.className = 'admin-alert-inline';
+      el.myDashLateInfo.textContent = `⏰ ช่วงเวลานี้คุณมาสาย ${me.lateDays} ครั้ง (รวม ${formatDurationThai(me.lateMinutes)})`;
+    } else if (me.workDays > 0) {
+      el.myDashLateInfo.className = 'admin-alert-inline all-ok';
+      el.myDashLateInfo.textContent = '✅ ยอดเยี่ยม! คุณเข้างานตรงเวลาครบทุกวันในช่วงนี้';
+    } else {
+      el.myDashLateInfo.classList.add('hidden');
+    }
+
+    if (!me.days || !me.days.length) {
+      el.myDashDaysList.innerHTML = '<div class="empty-state">ยังไม่มีประวัติการลงเวลาในช่วงที่เลือก</div>';
       return;
     }
 
-    el.adminDailyList.innerHTML = s.items
-      .map((item) => {
-        const payLabel = item.payType === 'daily'
-          ? `รายวัน ${formatMoney(item.basePay)} ฿`
-          : `เงินเดือน ${formatMoney(item.basePay)} ฿ (เฉลี่ย ${formatMoney(item.dailyBase)} ฿/วัน)`;
-        const statusCls = item.alertType === 'late' || item.alertType === 'missing' ? 'late' : 'ok';
-
+    el.myDashDaysList.innerHTML = me.days
+      .map((day) => {
+        const statusCls = day.lateMinutes > 0 ? 'late' : 'ok';
+        const otChip = day.otHours > 0 ? `<span class="time-status-tag ot">OT ${day.otHours} ชม.</span>` : '';
+        const lateLine = day.lateMinutes > 0
+          ? `<div class="day-late-line">⏰ เข้าสาย ${escapeHtml(formatDurationThai(day.lateMinutes))} (เข้างาน ${escapeHtml(day.checkInTime)} น.)</div>`
+          : '';
+        const incomeParts = [`ค่าแรง ${formatMoney(day.dayBasePay || 0)} ฿`];
+        if ((day.dayOtPay || 0) > 0) incomeParts.push(`OT ${formatMoney(day.dayOtPay)} ฿`);
         return `
-          <div class="daily-emp-card">
-            <div class="daily-emp-top">
+          <div class="day-card">
+            <div class="day-card-top">
               <div>
-                <div class="log-main">${escapeHtml(item.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(item.department)})</span></div>
-                <div class="log-sub">${escapeHtml(item.shiftSummary)}</div>
+                <div class="log-main">${escapeHtml(formatThaiDate(new Date(day.date + 'T00:00:00')))} ${otChip}</div>
+                <div class="log-sub">เข้า: ${escapeHtml(day.checkInTime)} น. · ออก: ${escapeHtml(day.checkOutTime)} น.</div>
               </div>
-              <span class="time-status-tag ${statusCls}">${escapeHtml(item.alertText)}</span>
+              <span class="time-status-tag ${statusCls}">${escapeHtml(day.statusText)}</span>
             </div>
-            <div class="daily-emp-metrics">
-              <span class="metric-chip">เข้า: ${escapeHtml(item.checkInTime)}</span>
-              <span class="metric-chip">ออก: ${escapeHtml(item.checkOutTime)}</span>
-              <span class="metric-chip ot">OT: ${item.otHours} ชม. (${formatMoney(item.otPay)} ฿)</span>
-              <span class="metric-chip money">${payLabel}</span>
-              ${item.extraPay > 0 ? `<span class="metric-chip money">เงินพิเศษ: ${formatMoney(item.extraPay)} ฿</span>` : ''}
+            ${lateLine}
+            <div class="day-income-row">
+              <span>${escapeHtml(incomeParts.join(' + '))}</span>
+              <strong>${formatMoney(day.dayIncome || 0)} ฿</strong>
             </div>
           </div>
         `;
@@ -1135,22 +1262,141 @@
       .join('');
   }
 
+  /**
+   * แดชบอร์ดสำหรับ Admin: ดูสรุปแยกแต่ละคนได้ทั้งรายวันและทั้งเดือน (พร้อมรายได้/OT/สาย)
+   */
+  async function loadAdminDailySummary() {
+    if (!state.user || state.user.role !== 'Admin') return;
+
+    el.adminDailyList.innerHTML = '<div class="empty-state">กำลังโหลดแดชบอร์ด Admin...</div>';
+    const mode = state.adminDashMode;
+    const dateVal = el.adminDailyDate.value || getLocalDateIso(new Date());
+    const monthVal = el.adminDailyMonth.value || dateVal.slice(0, 7);
+    const targetUserId = el.adminDashUserFilter.value || '';
+
+    const res = await apiCall({
+      action: 'getDashboard',
+      userId: state.user.userId,
+      scope: 'all',
+      mode,
+      date: dateVal,
+      month: monthVal,
+      targetUserId
+    });
+
+    if (!res.ok || !res.dashboard) {
+      el.adminDailyList.innerHTML = `<div class="empty-state">${escapeHtml(res.error || 'โหลดแดชบอร์ดไม่สำเร็จ')}</div>`;
+      return;
+    }
+
+    const d = res.dashboard;
+    state.adminDashboard = d;
+
+    // อัปเดตรายชื่อในตัวกรองพนักงาน (เมื่อดูทุกคน)
+    if (!targetUserId && d.employees && d.employees.length) {
+      const prev = el.adminDashUserFilter.value;
+      el.adminDashUserFilter.innerHTML =
+        '<option value="">พนักงานทุกคน</option>' +
+        d.employees
+          .map((e) => `<option value="${escapeHtml(e.userId)}">${escapeHtml(e.name)} (${escapeHtml(e.department)})</option>`)
+          .join('');
+      el.adminDashUserFilter.value = prev;
+    }
+
+    el.adminStatWorkDays.textContent = d.totals.totalWorkDays;
+    el.adminStatLate.textContent = d.totals.totalLateDays;
+    el.adminStatOtHours.textContent = d.totals.totalOtHours;
+    el.adminStatOtPay.textContent = formatMoney(d.totals.totalOtPay || 0);
+
+    el.adminTotalPayrollBar.classList.remove('hidden');
+    el.adminTotalPayrollBar.innerHTML = `
+      <span>💰 ประมาณการรายได้รวม (${mode === 'month' ? 'ทั้งเดือน ' + escapeHtml(d.period) : 'วันที่ ' + escapeHtml(d.period)})</span>
+      <span>${formatMoney(d.totals.totalEstimatedPay || 0)} ฿</span>
+    `;
+
+    if (mode === 'day') {
+      el.adminDailyAlertBox.classList.remove('hidden');
+      if (d.lateAlerts && d.lateAlerts.length) {
+        el.adminDailyAlertBox.className = 'admin-alert-inline';
+        el.adminDailyAlertBox.innerHTML =
+          `<div style="font-weight:700; margin-bottom:6px;">🔔 แจ้งเตือนเวลาเข้างานวันที่ ${escapeHtml(d.period)} (${d.lateAlerts.length} รายการ)</div>` +
+          d.lateAlerts
+            .map((a) => `<div>• <strong>${escapeHtml(a.name)}</strong>: ${escapeHtml(a.alertText)}</div>`)
+            .join('');
+      } else {
+        el.adminDailyAlertBox.className = 'admin-alert-inline all-ok';
+        el.adminDailyAlertBox.textContent = `✅ วันที่ ${d.period} ไม่มีพนักงานมาสาย`;
+      }
+    } else {
+      el.adminDailyAlertBox.classList.add('hidden');
+    }
+
+    if (!d.employees || !d.employees.length) {
+      el.adminDailyList.innerHTML = '<div class="empty-state">ไม่พบข้อมูลพนักงาน</div>';
+      return;
+    }
+
+    el.adminDailyList.innerHTML = d.employees
+      .map((emp) => {
+        const payLabel = emp.payType === 'daily'
+          ? `รายวัน ${formatMoney(emp.basePay)} ฿`
+          : `เงินเดือน ${formatMoney(emp.basePay)} ฿`;
+        const lateBadge = emp.lateDays > 0
+          ? `<span class="time-status-tag late">สาย ${emp.lateDays} ครั้ง (${formatDurationThai(emp.lateMinutes)})</span>`
+          : `<span class="time-status-tag ok">ไม่สาย</span>`;
+
+        const daysHtml = emp.days && emp.days.length
+          ? `<div class="emp-days-breakdown">${emp.days
+              .map(
+                (day) => `
+                  <div class="emp-day-line">
+                    <span><strong>${escapeHtml(day.date)}</strong> · เข้า ${escapeHtml(day.checkInTime)} / ออก ${escapeHtml(day.checkOutTime)}</span>
+                    <span>${day.lateMinutes > 0 ? `<span style="color:#dc2626; font-weight:600;">สาย ${day.lateMinutes} น.</span>` : 'ตรงเวลา'}${day.otHours > 0 ? ` · <span style="color:#6d28d9; font-weight:600;">OT ${day.otHours} ชม.</span>` : ''} · <strong style="color:#065f46;">${formatMoney(day.dayIncome || 0)} ฿</strong></span>
+                  </div>
+                `
+              )
+              .join('')}</div>`
+          : '<div class="emp-days-breakdown"><div class="emp-day-line">ยังไม่มีรายการลงเวลาในช่วงนี้</div></div>';
+
+        return `
+          <div class="daily-emp-card">
+            <div class="daily-emp-top">
+              <div>
+                <div class="log-main">${escapeHtml(emp.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(emp.department)})</span></div>
+                <div class="log-sub">${escapeHtml(emp.shiftSummary)}</div>
+              </div>
+              ${lateBadge}
+            </div>
+            <div class="daily-emp-metrics">
+              <span class="metric-chip">มาทำงาน: ${emp.workDays} วัน</span>
+              <span class="metric-chip ot">OT: ${emp.otHours} ชม. (${formatMoney(emp.otPay || 0)} ฿)</span>
+              <span class="metric-chip">${payLabel}</span>
+              ${emp.extraPay > 0 ? `<span class="metric-chip">เงินพิเศษ: ${formatMoney(emp.extraPay)} ฿</span>` : ''}
+              <span class="metric-chip money">รวมประมาณการ: ${formatMoney(emp.estimatedPay || 0)} ฿</span>
+            </div>
+            ${daysHtml}
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function exportAdminDailyCsv() {
-    const s = state.adminDailySummary;
-    if (!s || !s.items || !s.items.length) {
-      showAlert('ไม่มีข้อมูล', 'ไม่มีข้อมูลสรุปรายวันสำหรับส่งออก CSV', 'danger');
+    const d = state.adminDashboard;
+    if (!d || !d.employees || !d.employees.length) {
+      showAlert('ไม่มีข้อมูล', 'ไม่มีข้อมูลแดชบอร์ดสำหรับส่งออก CSV', 'danger');
       return;
     }
 
     const headers = [
-      'วันที่', 'ชื่อพนักงาน', 'แผนก', 'กะเวลา', 'เข้างาน', 'ออกงาน',
-      'สาย (นาที)', 'สถานะ', 'OT (ชม.)', 'อัตรา OT (บาท/ชม.)', 'ค่า OT (บาท)',
-      'ประเภทค่าจ้าง', 'ฐานรายได้', 'เงินพิเศษ'
+      'ช่วงเวลา', 'ชื่อพนักงาน', 'แผนก', 'กะเวลา', 'วันทำงาน',
+      'สาย (ครั้ง)', 'สายรวม (นาที)', 'OT (ชม.)', 'อัตรา OT (บาท/ชม.)', 'ค่า OT (บาท)',
+      'ประเภทค่าจ้าง', 'ฐานรายได้', 'เงินพิเศษ', 'รวมประมาณการ (บาท)'
     ];
-    const rows = s.items.map((it) => [
-      s.date, it.name, it.department, it.shiftSummary, it.checkInTime, it.checkOutTime,
-      it.lateMinutes, it.alertText, it.otHours, it.otRate, it.otPay,
-      it.payType === 'daily' ? 'แบบรายวัน' : 'แบบเงินเดือน', it.basePay, it.extraPay
+    const rows = d.employees.map((e) => [
+      d.period, e.name, e.department, e.shiftSummary, e.workDays,
+      e.lateDays, e.lateMinutes, e.otHours, e.otRate || 0, e.otPay || 0,
+      e.payType === 'daily' ? 'แบบรายวัน' : 'แบบเงินเดือน', e.basePay || 0, e.extraPay || 0, e.estimatedPay || 0
     ]);
 
     const csvLines = [headers, ...rows]
@@ -1161,7 +1407,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `admin_payroll_daily_${s.date}.csv`;
+    a.download = `admin_dashboard_${d.mode}_${d.period}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -1229,7 +1475,11 @@
             createdAt: formatDateTimeFull(new Date())
           },
           DEFAULT_SHIFT,
-          DEFAULT_COMPENSATION
+          DEFAULT_COMPENSATION,
+          {
+            bankName: cleanBankAccount(payload.bankAccount) ? (payload.bankName || '') : '',
+            bankAccount: cleanBankAccount(payload.bankAccount)
+          }
         );
         db.users.push(newUser);
         saveDemoDb(db);
@@ -1309,6 +1559,11 @@
         if (payload.basePay !== undefined) target.basePay = Number(payload.basePay) || 0;
         if (payload.extraPay !== undefined) target.extraPay = Number(payload.extraPay) || 0;
         if (payload.otRate !== undefined) target.otRate = Number(payload.otRate) || 0;
+        if (payload.bankName !== undefined || payload.bankAccount !== undefined) {
+          const acc = cleanBankAccount(payload.bankAccount);
+          target.bankAccount = acc;
+          target.bankName = acc ? (payload.bankName || '') : '';
+        }
         saveDemoDb(db);
         return { ok: true };
       }
@@ -1316,6 +1571,19 @@
       case 'getDailyAdminSummary': {
         const targetDate = payload.date || today;
         return { ok: true, summary: buildDemoDailySummary(db, targetDate) };
+      }
+
+      case 'getDashboard': {
+        const requester = db.users.find((u) => u.userId === payload.userId);
+        const isAdmin = requester && requester.role === 'Admin';
+        const scope = isAdmin && payload.scope === 'all' ? 'all' : 'self';
+        const mode = payload.mode === 'month' ? 'month' : 'day';
+        const period = mode === 'month' ? (payload.month || today.slice(0, 7)) : (payload.date || today);
+        const targetUid = scope === 'all' ? (payload.targetUserId || '') : payload.userId;
+        return {
+          ok: true,
+          dashboard: buildDemoDashboard(db, scope, mode, period, targetUid, true)
+        };
       }
 
       case 'updateSettings': {
@@ -1356,7 +1624,15 @@
       e.preventDefault();
       const name = el.regName.value.trim();
       const department = el.regDept.value.trim();
+      const bankName = el.regBank.value;
+      const bankAccount = cleanBankAccount(el.regBankAccount.value);
       if (!name) return;
+
+      const bankErr = validateBankInput(bankName, bankAccount);
+      if (bankErr) {
+        showAlert('ข้อมูลบัญชีธนาคารไม่ถูกต้อง', bankErr, 'danger');
+        return;
+      }
 
       el.regSubmitBtn.disabled = true;
       el.regSubmitBtn.textContent = 'กำลังส่งคำขอ...';
@@ -1366,6 +1642,8 @@
         userId: state.lineProfile.userId,
         name,
         department,
+        bankName,
+        bankAccount,
         pictureUrl: state.lineProfile.pictureUrl
       });
 
@@ -1440,7 +1718,38 @@
       loadAdminDailySummary();
     });
 
-    el.adminDailyDate.value = getLocalDateIso(new Date());
+    const todayStr = getLocalDateIso(new Date());
+    const monthStr = todayStr.slice(0, 7);
+
+    // Personal Dashboard controls
+    el.myDashDate.value = todayStr;
+    el.myDashMonth.value = monthStr;
+    const setMyDashMode = (mode) => {
+      state.myDashMode = mode;
+      el.myDashModeDay.classList.toggle('active', mode === 'day');
+      el.myDashModeMonth.classList.toggle('active', mode === 'month');
+      el.myDashDate.classList.toggle('hidden', mode !== 'day');
+      el.myDashMonth.classList.toggle('hidden', mode !== 'month');
+      loadMyDashboard();
+    };
+    el.myDashModeDay.addEventListener('click', () => setMyDashMode('day'));
+    el.myDashModeMonth.addEventListener('click', () => setMyDashMode('month'));
+    el.reloadMyDashBtn.addEventListener('click', loadMyDashboard);
+
+    // Admin Dashboard controls
+    el.adminDailyDate.value = todayStr;
+    el.adminDailyMonth.value = monthStr;
+    const setAdminDashMode = (mode) => {
+      state.adminDashMode = mode;
+      el.adminDashModeDay.classList.toggle('active', mode === 'day');
+      el.adminDashModeMonth.classList.toggle('active', mode === 'month');
+      el.adminDailyDate.classList.toggle('hidden', mode !== 'day');
+      el.adminDailyMonth.classList.toggle('hidden', mode !== 'month');
+      loadAdminDailySummary();
+    };
+    el.adminDashModeDay.addEventListener('click', () => setAdminDashMode('day'));
+    el.adminDashModeMonth.addEventListener('click', () => setAdminDashMode('month'));
+    el.adminDashUserFilter.addEventListener('change', loadAdminDailySummary);
     el.reloadAdminDailyBtn.addEventListener('click', loadAdminDailySummary);
     el.exportAdminDailyCsvBtn.addEventListener('click', exportAdminDailyCsv);
 
@@ -1503,13 +1812,14 @@
   }
 
   function switchTab(tabId) {
-    [el.tabAttendance, el.tabReports, el.tabAdmin].forEach((tab) => {
+    [el.tabAttendance, el.tabMyDashboard, el.tabReports, el.tabAdmin].forEach((tab) => {
       tab.classList.toggle('hidden', tab.id !== tabId);
     });
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabId);
     });
 
+    if (tabId === 'tabMyDashboard') loadMyDashboard();
     if (tabId === 'tabReports') loadReports();
     if (tabId === 'tabAdmin') loadUsersList();
   }
@@ -1806,6 +2116,172 @@
       lateAlerts,
       items
     };
+  }
+
+  function buildDemoDashboard(db, scope, mode, periodPrefix, targetUserId, includePayroll) {
+    let users = db.users.filter((u) => u.status === 'approved');
+    if (targetUserId) {
+      users = users.filter((u) => u.userId === targetUserId);
+    }
+
+    const now = new Date();
+    const todayIso = getLocalDateIso(now);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+
+    const employees = [];
+    const lateAlerts = [];
+    let totalWorkDays = 0;
+    let totalLateDays = 0;
+    let totalLateMinutes = 0;
+    let totalOtHours = 0;
+    let totalOtPay = 0;
+    let totalEstimatedPay = 0;
+
+    users.forEach((u) => {
+      const uLogs = db.logs.filter((l) => l.userId === u.userId && l.timestamp.startsWith(periodPrefix));
+      const byDate = {};
+      uLogs.forEach((l) => {
+        const dKey = l.timestamp.slice(0, 10);
+        if (!byDate[dKey]) byDate[dKey] = [];
+        byDate[dKey].push(l);
+      });
+
+      const dateKeys = Object.keys(byDate).sort().reverse();
+      let empWorkDays = 0;
+      let empLateDays = 0;
+      let empLateMinutes = 0;
+      let empOtHours = 0;
+      const days = [];
+
+      dateKeys.forEach((dKey) => {
+        const dLogs = byDate[dKey];
+        const inLogs = dLogs.filter((l) => l.type === 'เข้างาน');
+        const outLogs = dLogs.filter((l) => l.type === 'ออกงาน');
+        const firstIn = inLogs.length ? inLogs[inLogs.length - 1] : null;
+        const lastOut = outLogs.length ? outLogs[0] : null;
+
+        const checkInTime = firstIn ? firstIn.timestamp.split(' ')[1].slice(0, 5) : '-';
+        const checkOutTime = lastOut ? lastOut.timestamp.split(' ')[1].slice(0, 5) : '-';
+        if (firstIn || lastOut) empWorkDays++;
+
+        const lateMin = firstIn
+          ? (firstIn.lateMinutes > 0
+              ? firstIn.lateMinutes
+              : Math.max(0, timeToMinutes(checkInTime) - timeToMinutes(u.shiftStart || DEFAULT_SHIFT.shiftStart)))
+          : 0;
+
+        let otH = 0;
+        if (lastOut) {
+          if (lastOut.otHours > 0) {
+            otH = lastOut.otHours;
+          } else {
+            const diffOut = timeToMinutes(checkOutTime) - timeToMinutes(u.shiftEnd || DEFAULT_SHIFT.shiftEnd);
+            otH = diffOut >= 30 ? Math.floor(diffOut / 30) * 0.5 : 0;
+          }
+        }
+
+        if (lateMin > 0) {
+          empLateDays++;
+          empLateMinutes += lateMin;
+        }
+        empOtHours += otH;
+
+        const dayRec = {
+          date: dKey,
+          checkInTime,
+          checkOutTime,
+          lateMinutes: lateMin,
+          otHours: Math.round(otH * 10) / 10,
+          statusText: lateMin > 0 ? `สาย ${formatDurationThai(lateMin)}` : (firstIn ? 'ตรงเวลา' : 'ออกงานอย่างเดียว')
+        };
+        if (includePayroll) {
+          const uBase = Number(u.basePay || 0);
+          const dayBase = u.payType === 'daily' ? uBase : Math.round((uBase / 30) * 100) / 100;
+          const dayOtPay = Math.round(otH * Number(u.otRate || 0) * 100) / 100;
+          dayRec.dayBasePay = dayBase;
+          dayRec.dayOtPay = dayOtPay;
+          dayRec.dayIncome = Math.round((dayBase + dayOtPay) * 100) / 100;
+        }
+        days.push(dayRec);
+      });
+
+      if (mode === 'day') {
+        const todayRec = days.length ? days[0] : null;
+        if (todayRec && todayRec.lateMinutes > 0) {
+          lateAlerts.push({
+            userId: u.userId,
+            name: u.name,
+            alertText: `เข้า ${todayRec.checkInTime} น. (สาย ${formatDurationThai(todayRec.lateMinutes)})`
+          });
+        } else if (!todayRec && periodPrefix === todayIso && nowMin > timeToMinutes(u.shiftStart || DEFAULT_SHIFT.shiftStart)) {
+          const overdue = nowMin - timeToMinutes(u.shiftStart || DEFAULT_SHIFT.shiftStart);
+          lateAlerts.push({
+            userId: u.userId,
+            name: u.name,
+            alertText: `ยังไม่ลงเวลาเข้างาน (เลยกะ ${u.shiftStart} น. มาแล้ว ${formatDurationThai(overdue)})`
+          });
+        }
+      }
+
+      empOtHours = Math.round(empOtHours * 10) / 10;
+      totalWorkDays += empWorkDays;
+      totalLateDays += empLateDays;
+      totalLateMinutes += empLateMinutes;
+      totalOtHours += empOtHours;
+
+      const empObj = {
+        userId: u.userId,
+        name: u.name,
+        department: u.department,
+        role: u.role,
+        shiftSummary: formatShiftSummary(u),
+        workDays: empWorkDays,
+        lateDays: empLateDays,
+        lateMinutes: empLateMinutes,
+        otHours: empOtHours,
+        days
+      };
+
+      if (includePayroll) {
+        const otRate = Number(u.otRate || 0);
+        const basePay = Number(u.basePay || 0);
+        const extraPay = Number(u.extraPay || 0);
+        const otPay = Math.round(empOtHours * otRate * 100) / 100;
+        const baseEarned = u.payType === 'daily'
+          ? empWorkDays * basePay
+          : (mode === 'month' ? basePay : (empWorkDays > 0 ? Math.round((basePay / 30) * 100) / 100 : 0));
+        const extraEarned = mode === 'month' ? extraPay : 0;
+        const estimatedPay = Math.round((baseEarned + extraEarned + otPay) * 100) / 100;
+
+        empObj.payType = u.payType || 'monthly';
+        empObj.basePay = basePay;
+        empObj.extraPay = extraPay;
+        empObj.otRate = otRate;
+        empObj.otPay = otPay;
+        empObj.baseEarned = Math.round(baseEarned * 100) / 100;
+        empObj.extraEarned = extraEarned;
+        empObj.estimatedPay = estimatedPay;
+
+        totalOtPay += otPay;
+        totalEstimatedPay += estimatedPay;
+      }
+
+      employees.push(empObj);
+    });
+
+    const totals = {
+      employeesCount: employees.length,
+      totalWorkDays,
+      totalLateDays,
+      totalLateMinutes,
+      totalOtHours: Math.round(totalOtHours * 10) / 10
+    };
+    if (includePayroll) {
+      totals.totalOtPay = Math.round(totalOtPay * 100) / 100;
+      totals.totalEstimatedPay = Math.round(totalEstimatedPay * 100) / 100;
+    }
+
+    return { scope, mode, period: periodPrefix, totals, lateAlerts, employees };
   }
 
   function formatMoney(num) {

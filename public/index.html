@@ -59,6 +59,14 @@
             <label class="form-label" for="regDept">แผนก / ฝ่าย</label>
             <input id="regDept" class="form-input" type="text" placeholder="เช่น ฝ่ายผลิต, คลังสินค้า, บุคคล" />
           </div>
+          <div class="form-group">
+            <label class="form-label" for="regBank">ธนาคาร <span style="color:#94a3b8; font-weight:400;">(เว้นว่างได้)</span></label>
+            <select id="regBank" class="form-select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regBankAccount">เลขบัญชีธนาคาร <span style="color:#94a3b8; font-weight:400;">(เว้นว่างได้)</span></label>
+            <input id="regBankAccount" class="form-input" type="text" inputmode="numeric" maxlength="20" placeholder="เช่น 123-4-56789-0" />
+          </div>
           <button type="submit" class="btn btn-primary btn-block" id="regSubmitBtn">
             ส่งคำขอลงทะเบียน
           </button>
@@ -180,6 +188,56 @@
         </div>
       </main>
 
+      <!-- แท็บ 1.5: แดชบอร์ดสรุปของฉัน (พนักงานทั่วไป, HR, Admin ดูได้ทุกคน) -->
+      <main id="tabMyDashboard" class="main-content hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>📈 แดชบอร์ดสรุปเวลาของฉัน</span>
+            <span id="myDashPeriodLabel" style="font-size: 12px; color: #059669;">-</span>
+          </div>
+
+          <div class="mode-toggle" style="margin-bottom: 10px;">
+            <button id="myDashModeDay" class="mode-btn active" type="button">ดูรายวัน</button>
+            <button id="myDashModeMonth" class="mode-btn" type="button">ดูทั้งเดือน</button>
+          </div>
+
+          <div class="filter-row" style="grid-template-columns: 1fr auto;">
+            <input id="myDashDate" class="form-input" type="date" aria-label="เลือกวันที่" />
+            <input id="myDashMonth" class="form-input hidden" type="month" aria-label="เลือกเดือน" />
+            <button id="reloadMyDashBtn" class="btn btn-primary btn-sm" type="button">ดูสรุป</button>
+          </div>
+
+          <div class="summary-grid summary-grid-4">
+            <div class="summary-box">
+              <div class="summary-num" style="color: #059669;" id="myStatWorkDays">0</div>
+              <div class="summary-label">วันทำงาน</div>
+            </div>
+            <div class="summary-box">
+              <div class="summary-num" style="color: #dc2626;" id="myStatLate">0</div>
+              <div class="summary-label">สาย (ครั้ง)</div>
+            </div>
+            <div class="summary-box">
+              <div class="summary-num" style="color: #7c3aed;" id="myStatOtHours">0</div>
+              <div class="summary-label">รวม OT (ชม.)</div>
+            </div>
+            <div class="summary-box">
+              <div class="summary-num" style="color: #0f766e; font-size: 17px;" id="myStatIncome">0</div>
+              <div class="summary-label">รายได้ (฿)</div>
+            </div>
+          </div>
+
+          <div id="myDashIncomeBar" class="payroll-total-bar hidden"></div>
+          <div id="myDashLateInfo" class="admin-alert-inline all-ok hidden"></div>
+
+          <div class="card-title" style="margin-top: 6px;">
+            <span>รายละเอียดเวลาเข้า-ออกงาน</span>
+          </div>
+          <div id="myDashDaysList" class="log-list">
+            <div class="empty-state">กำลังโหลดแดชบอร์ด...</div>
+          </div>
+        </div>
+      </main>
+
       <!-- แท็บ 2: ประวัติและสรุปเวลา (สำหรับ HR และ Admin) -->
       <main id="tabReports" class="main-content hidden">
         <div class="card">
@@ -223,7 +281,7 @@
         <div class="card">
           <div class="admin-subtabs admin-subtabs-3">
             <button id="subtabUsersBtn" class="subtab-btn active" type="button">พนักงาน &amp; รายได้</button>
-            <button id="subtabDailyBtn" class="subtab-btn" type="button">สรุปรายวัน/สาย</button>
+            <button id="subtabDailyBtn" class="subtab-btn" type="button">แดชบอร์ด Admin</button>
             <button id="subtabSettingsBtn" class="subtab-btn" type="button">พิกัด GPS</button>
           </div>
 
@@ -238,36 +296,53 @@
             </div>
           </div>
 
-          <!-- สรุปรายวัน: แจ้งเตือนมาสาย + OT (0.5 ชม.) + รายได้ (เฉพาะ Admin) -->
+          <!-- แดชบอร์ด Admin: ดูสรุปรายวัน/ทั้งเดือน แยกแต่ละคน + แจ้งเตือนมาสาย + OT + รายได้ -->
           <div id="adminDailySection" class="hidden">
             <div class="card-title">
-              <span>สรุปเวลาสาย · OT · รายได้รายวัน</span>
+              <span>📊 แดชบอร์ดสรุปพนักงาน (เฉพาะ Admin)</span>
               <button id="exportAdminDailyCsvBtn" class="btn btn-outline btn-sm" type="button">ส่งออก CSV</button>
             </div>
 
-            <div class="filter-row" style="grid-template-columns: 1fr auto;">
-              <input id="adminDailyDate" class="form-input" type="date" aria-label="เลือกวันที่สรุป" />
-              <button id="reloadAdminDailyBtn" class="btn btn-primary btn-sm" type="button">ดูข้อมูล</button>
+            <div class="mode-toggle" style="margin-bottom: 10px;">
+              <button id="adminDashModeDay" class="mode-btn active" type="button">ดูรายวัน</button>
+              <button id="adminDashModeMonth" class="mode-btn" type="button">ดูทั้งเดือน</button>
             </div>
 
-            <div class="summary-grid">
+            <div class="filter-row" style="grid-template-columns: 1fr 1fr;">
+              <input id="adminDailyDate" class="form-input" type="date" aria-label="เลือกวันที่สรุป" />
+              <input id="adminDailyMonth" class="form-input hidden" type="month" aria-label="เลือกเดือนสรุป" />
+              <select id="adminDashUserFilter" class="form-select" aria-label="เลือกพนักงาน">
+                <option value="">พนักงานทุกคน</option>
+              </select>
+            </div>
+
+            <button id="reloadAdminDailyBtn" class="btn btn-primary btn-block btn-sm" type="button" style="margin-bottom: 12px;">
+              โหลดข้อมูลแดชบอร์ด
+            </button>
+
+            <div class="summary-grid summary-grid-4">
+              <div class="summary-box">
+                <div class="summary-num" style="color: #059669;" id="adminStatWorkDays">0</div>
+                <div class="summary-label">วันทำงานรวม</div>
+              </div>
               <div class="summary-box">
                 <div class="summary-num" style="color: #dc2626;" id="adminStatLate">0</div>
-                <div class="summary-label">มาสาย (คน)</div>
+                <div class="summary-label">สาย (ครั้ง)</div>
               </div>
               <div class="summary-box">
                 <div class="summary-num" style="color: #7c3aed;" id="adminStatOtHours">0</div>
-                <div class="summary-label">รวม OT (ชม.)</div>
+                <div class="summary-label">OT (ชม.)</div>
               </div>
               <div class="summary-box">
-                <div class="summary-num" style="color: #059669;" id="adminStatOtPay">0</div>
-                <div class="summary-label">ค่า OT (บาท)</div>
+                <div class="summary-num" style="color: #0f766e; font-size: 16px;" id="adminStatOtPay">0</div>
+                <div class="summary-label">ค่า OT (฿)</div>
               </div>
             </div>
 
+            <div id="adminTotalPayrollBar" class="payroll-total-bar hidden"></div>
             <div id="adminDailyAlertBox" class="admin-alert-inline hidden"></div>
             <div id="adminDailyList" class="log-list">
-              <div class="empty-state">กำลังโหลดสรุปรายวัน...</div>
+              <div class="empty-state">กำลังโหลดแดชบอร์ด...</div>
             </div>
           </div>
 
@@ -308,13 +383,17 @@
           <span class="nav-icon">⏱️</span>
           <span>ลงเวลา</span>
         </button>
+        <button class="nav-item" data-tab="tabMyDashboard" id="navMyDashboard" type="button">
+          <span class="nav-icon">📈</span>
+          <span>แดชบอร์ด</span>
+        </button>
         <button class="nav-item hidden" data-tab="tabReports" id="navReports" type="button">
           <span class="nav-icon">📊</span>
-          <span>ประวัติเวลา</span>
+          <span>ประวัติ</span>
         </button>
         <button class="nav-item hidden" data-tab="tabAdmin" id="navAdmin" type="button">
           <span class="nav-icon">⚙️</span>
-          <span>จัดการระบบ</span>
+          <span>แอดมิน</span>
         </button>
       </nav>
     </div>
