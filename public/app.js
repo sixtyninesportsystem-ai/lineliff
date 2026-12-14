@@ -765,6 +765,8 @@
       if (res.record) {
         state.todayLogs.unshift(res.record);
         renderTodayLogs();
+        // ส่งข้อความยืนยันกลับเข้าแชต LINE OA (ฟรี ไม่เสียโควต้า Push Message)
+        sendLiffAttendanceMessage(res.record).catch(() => {});
       }
 
       showAlert(
@@ -2302,6 +2304,118 @@
     if (statusText.startsWith('OT')) cls = 'ot';
     else if (statusText.startsWith('สาย') || statusText.startsWith('ออกก่อน')) cls = 'late';
     return `<span class="time-status-tag ${cls}">${escapeHtml(statusText)}</span>`;
+  }
+
+  /**
+   * ส่งการ์ดยืนยันการลงเวลากลับเข้าห้องแชต LINE OA ผ่าน liff.sendMessages() (ฟรี ไม่หักโควต้า)
+   * เงื่อนไข: เปิดผ่านแอป LINE ในห้องแชต และเปิด Scope chat_message.write ใน LINE Developers Console
+   */
+  async function sendLiffAttendanceMessage(record) {
+    if (state.isDemo || typeof liff === 'undefined' || !liff.isInClient()) {
+      return;
+    }
+
+    const isCheckIn = record.type === 'เข้างาน';
+    const headerColor = isCheckIn ? '#059669' : '#ea580c';
+    const timePart = (record.timestamp || '').split(' ')[1] || '';
+    const datePart = (record.timestamp || '').split(' ')[0] || '';
+    const statusText = record.timeStatus || '-';
+    const areaText = record.areaStatus || '-';
+
+    const flexMessage = {
+      type: 'flex',
+      altText: `✅ บันทึก${record.type}สำเร็จ: ${record.name} เวลา ${timePart.slice(0, 5)} น.`,
+      contents: {
+        type: 'bubble',
+        size: 'kilo',
+        header: {
+          type: 'box',
+          layout: 'vertical',
+          backgroundColor: headerColor,
+          paddingAll: '14px',
+          contents: [
+            {
+              type: 'text',
+              text: `✅ บันทึก${record.type}สำเร็จ`,
+              color: '#ffffff',
+              weight: 'bold',
+              size: 'md'
+            },
+            {
+              type: 'text',
+              text: state.settings.locationName || 'โรงงานปูคา',
+              color: '#ecfdf5',
+              size: 'xs',
+              margin: 'xs'
+            }
+          ]
+        },
+        body: {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'sm',
+          paddingAll: '14px',
+          contents: [
+            {
+              type: 'box',
+              layout: 'baseline',
+              contents: [
+                { type: 'text', text: 'พนักงาน', color: '#64748b', size: 'sm', flex: 2 },
+                { type: 'text', text: String(record.name || '-'), color: '#0f172a', weight: 'bold', size: 'sm', flex: 4 }
+              ]
+            },
+            {
+              type: 'box',
+              layout: 'baseline',
+              contents: [
+                { type: 'text', text: 'วันที่', color: '#64748b', size: 'sm', flex: 2 },
+                { type: 'text', text: datePart || '-', color: '#0f172a', size: 'sm', flex: 4 }
+              ]
+            },
+            {
+              type: 'box',
+              layout: 'baseline',
+              contents: [
+                { type: 'text', text: 'เวลา', color: '#64748b', size: 'sm', flex: 2 },
+                { type: 'text', text: `${timePart.slice(0, 5)} น.`, color: headerColor, weight: 'bold', size: 'md', flex: 4 }
+              ]
+            },
+            {
+              type: 'box',
+              layout: 'baseline',
+              contents: [
+                { type: 'text', text: 'สถานะ', color: '#64748b', size: 'sm', flex: 2 },
+                { type: 'text', text: statusText, color: '#0f172a', size: 'sm', flex: 4 }
+              ]
+            },
+            {
+              type: 'box',
+              layout: 'baseline',
+              contents: [
+                { type: 'text', text: 'พื้นที่', color: '#64748b', size: 'sm', flex: 2 },
+                { type: 'text', text: areaText, color: '#0f172a', size: 'sm', flex: 4 }
+              ]
+            }
+          ]
+        }
+      }
+    };
+
+    try {
+      await liff.sendMessages([flexMessage]);
+    } catch (err) {
+      // Fallback เป็นข้อความธรรมดาเผื่อบางกรณี Flex ส่งไม่ผ่าน
+      try {
+        await liff.sendMessages([
+          {
+            type: 'text',
+            text: `✅ บันทึก${record.type}สำเร็จ\nชื่อ: ${record.name}\nเวลา: ${record.timestamp}\nสถานะ: ${statusText}\nพื้นที่: ${areaText}`
+          }
+        ]);
+      } catch (_) {
+        // ข้ามเงียบๆ หากยังไม่ได้เปิด Scope chat_message.write หรือไม่ได้เปิดจากห้องแชต
+      }
+    }
   }
 
   function escapeHtml(str) {
