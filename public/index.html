@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ระบบบันทึกเวลาเข้า-ออกงาน | โรงงานปูคา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- LINE LIFF SDK -->
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- แถบโหมดทดสอบ (แสดงเฉพาะเมื่อเปิด DEMO_MODE) -->
+    <div id="demoBar" class="demo-bar hidden">
+      <div class="demo-bar-header">
+        <span>โหมดทดสอบ (Demo Mode)</span>
+        <span>จำลองสิทธิ์ &amp; GPS</span>
+      </div>
+      <div class="demo-controls">
+        <select id="demoRoleSelect" class="demo-select" aria-label="เลือกบทบาททดสอบ">
+          <option value="user">ผู้ใช้ทั่วไป (กวาง)</option>
+          <option value="hr">HR (มิ้นท์)</option>
+          <option value="admin">Admin (ต้น)</option>
+          <option value="pending">รออนุมัติ (บอย)</option>
+          <option value="unregistered">พนักงานใหม่ (ยังไม่ลงทะเบียน)</option>
+        </select>
+        <select id="demoGpsSelect" class="demo-select" aria-label="เลือกพิกัดจำลอง">
+          <option value="in">GPS: อยู่ในพื้นที่ (~35 ม.)</option>
+          <option value="out">GPS: อยู่นอกพื้นที่ (~250 ม.)</option>
+          <option value="real">GPS: ใช้พิกัดจริงจากเครื่อง</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- หน้าโหลดข้อมูลเริ่มต้น -->
+    <section id="loadingView" class="fullscreen-center">
+      <div class="spinner"></div>
+      <div id="loadingText" style="font-weight: 600; color: #334155;">กำลังเชื่อมต่อ LINE LIFF...</div>
+    </section>
+
+    <!-- หน้าลงทะเบียนพนักงานใหม่ (กรณีไม่พบ LINE User ID ในฐานข้อมูล) -->
+    <section id="registerView" class="main-content hidden">
+      <div class="card" style="margin-top: 12px;">
+        <div style="text-align: center; margin-bottom: 16px;">
+          <img id="regAvatar" class="profile-avatar" src="" alt="โปรไฟล์" style="width: 72px; height: 72px; border-color: #06c755;" />
+          <h2 style="font-size: 18px; margin-top: 10px;">ลงทะเบียนพนักงานใหม่</h2>
+          <p style="font-size: 13px; color: #64748b;">กรอกข้อมูลเพื่อขอสิทธิ์เข้าใช้งานระบบลงเวลา</p>
+        </div>
+
+        <form id="registerForm">
+          <div class="form-group">
+            <label class="form-label" for="regName">ชื่อพนักงาน *</label>
+            <input id="regName" class="form-input" type="text" placeholder="เช่น กวาง หรือ สมชาย ใจดี" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regDept">แผนก / ฝ่าย</label>
+            <input id="regDept" class="form-input" type="text" placeholder="เช่น ฝ่ายผลิต, คลังสินค้า, บุคคล" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="regSubmitBtn">
+            ส่งคำขอลงทะเบียน
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- หน้ารออนุมัติจาก Admin -->
+    <section id="pendingView" class="main-content hidden">
+      <div class="card" style="text-align: center; padding: 28px 18px; margin-top: 16px;">
+        <div style="font-size: 48px; margin-bottom: 8px;">⏳</div>
+        <h2 style="font-size: 18px; margin-bottom: 6px;">รอการอนุมัติจาก Admin</h2>
+        <p id="pendingMessage" style="font-size: 13px; color: #64748b; margin-bottom: 18px;">
+          ระบบได้รับคำขอลงทะเบียนของคุณแล้ว กรุณาแจ้งผู้ดูแลระบบเพื่ออนุมัติการใช้งาน
+        </p>
+        <button id="recheckStatusBtn" class="btn btn-primary btn-block">ตรวจสอบสถานะอีกครั้ง</button>
+      </div>
+    </section>
+
+    <!-- หน้าแอปหลัก (เมื่อยืนยันตัวตนและอนุมัติแล้ว) -->
+    <div id="mainApp" class="hidden">
+      <!-- ส่วนหัว + ข้อมูลโปรไฟล์ + ป้าย Tag (ขั้นตอนที่ 1) -->
+      <header class="top-header">
+        <div class="header-brand">
+          <div class="brand-title">
+            <span class="brand-dot"></span>
+            <span id="factoryTitle">ระบบลงเวลา โรงงานปูคา</span>
+          </div>
+          <div class="header-clock-pill" id="headerDateShort">-</div>
+        </div>
+
+        <div class="profile-card">
+          <img id="userAvatar" class="profile-avatar" src="" alt="รูปโปรไฟล์" />
+          <div class="profile-info">
+            <div class="profile-line">
+              <span id="userNameDisplay">-</span>
+              <span style="opacity: 0.7;">|</span>
+              <span id="userRoleTag" class="role-tag role-user">สถานะ: ผู้ใช้ทั่วไป</span>
+            </div>
+            <div class="profile-sub" id="userDeptDisplay">แผนก: -</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- แท็บ 1: หน้าหลักลงเวลา (ทุกคน) -->
+      <main id="tabAttendance" class="main-content">
+        <!-- นาฬิกาเรียลไทม์ -->
+        <div class="card clock-display">
+          <div class="clock-time" id="liveClock">--:--:--</div>
+          <div class="clock-date" id="liveDate">กำลังโหลดวันที่...</div>
+        </div>
+
+        <!-- ขั้นตอนที่ 2: เช็กพื้นที่รอบที่ 1 -->
+        <div class="card">
+          <div class="card-title">
+            <span>ตรวจสอบพื้นที่ GPS</span>
+            <span id="gpsRadiusLabel" style="font-size: 12px; color: #64748b;">รัศมีไม่เกิน 100 เมตร</span>
+          </div>
+
+          <div id="gpsStatusBox" class="gps-status-box loading">
+            <div class="gps-status-left">
+              <div class="gps-icon-circle" id="gpsIcon">📍</div>
+              <div>
+                <div class="gps-status-label" id="gpsStatusText">กำลังตรวจสอบพิกัด...</div>
+                <div class="gps-meta" id="gpsDistanceText">กำลังเชื่อมต่อ GPS ของอุปกรณ์</div>
+              </div>
+            </div>
+            <button id="refreshGpsBtn" class="btn-refresh-gps" type="button">รีเฟรช</button>
+          </div>
+
+          <div id="privilegedGpsNote" class="gps-privilege-note hidden">
+            สิทธิ์ของคุณ (Admin / HR) สามารถบันทึกเวลาได้แม้อยู่นอกพื้นที่
+          </div>
+        </div>
+
+        <!-- ขั้นตอนที่ 3: ปุ่มเข้างาน / ออกงาน -->
+        <div class="card">
+          <div class="card-title">
+            <span>บันทึกเวลาทำงาน</span>
+            <span style="font-size: 12px; color: #64748b;">ระบบจะเช็ก GPS ซ้ำเมื่อกดปุ่ม</span>
+          </div>
+          <div class="action-grid">
+            <button id="btnCheckIn" class="btn-attendance btn-checkin" type="button">
+              <span class="btn-attendance-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+              </span>
+              <span class="btn-attendance-text">เข้างาน</span>
+              <span class="btn-attendance-sub">Check-in</span>
+            </button>
+            <button id="btnCheckOut" class="btn-attendance btn-checkout" type="button">
+              <span class="btn-attendance-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              </span>
+              <span class="btn-attendance-text">ออกงาน</span>
+              <span class="btn-attendance-sub">Check-out</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ประวัติการลงเวลาวันนี้ของตนเอง -->
+        <div class="card">
+          <div class="card-title">
+            <span>รายการลงเวลาวันนี้</span>
+            <span id="todayCountBadge" style="font-size: 12px; color: #059669;">0 รายการ</span>
+          </div>
+          <div id="todayLogsList" class="log-list">
+            <div class="empty-state">ยังไม่มีรายการลงเวลาวันนี้</div>
+          </div>
+        </div>
+      </main>
+
+      <!-- แท็บ 2: ประวัติและสรุปเวลา (สำหรับ HR และ Admin) -->
+      <main id="tabReports" class="main-content hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>ประวัติการลงเวลาทั้งหมด</span>
+            <button id="exportCsvBtn" class="btn btn-outline btn-sm" type="button">ส่งออก CSV</button>
+          </div>
+
+          <div class="summary-grid">
+            <div class="summary-box">
+              <div class="summary-num" id="statTotal">0</div>
+              <div class="summary-label">ทั้งหมด</div>
+            </div>
+            <div class="summary-box">
+              <div class="summary-num" style="color: #059669;" id="statIn">0</div>
+              <div class="summary-label">เข้างาน</div>
+            </div>
+            <div class="summary-box">
+              <div class="summary-num" style="color: #ea580c;" id="statOut">0</div>
+              <div class="summary-label">ออกงาน</div>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <input id="filterDate" class="form-input" type="date" aria-label="กรองตามวันที่" />
+            <input id="filterSearch" class="form-input" type="text" placeholder="ค้นหาชื่อพนักงาน..." aria-label="ค้นหาชื่อ" />
+          </div>
+
+          <button id="applyFilterBtn" class="btn btn-primary btn-block btn-sm" type="button" style="margin-bottom: 12px;">
+            ค้นหา / โหลดข้อมูลใหม่
+          </button>
+
+          <div id="allLogsList" class="log-list">
+            <div class="empty-state">กำลังโหลดข้อมูล...</div>
+          </div>
+        </div>
+      </main>
+
+      <!-- แท็บ 3: จัดการระบบ (เฉพาะ Admin) -->
+      <main id="tabAdmin" class="main-content hidden">
+        <div class="card">
+          <div class="admin-subtabs">
+            <button id="subtabUsersBtn" class="subtab-btn active" type="button">จัดการพนักงาน</button>
+            <button id="subtabSettingsBtn" class="subtab-btn" type="button">ตั้งค่าพิกัด GPS</button>
+          </div>
+
+          <!-- จัดการพนักงาน -->
+          <div id="adminUsersSection">
+            <div class="card-title">
+              <span>รายชื่อพนักงาน &amp; อนุมัติสิทธิ์</span>
+              <button id="reloadUsersBtn" class="btn btn-outline btn-sm" type="button">รีโหลด</button>
+            </div>
+            <div id="usersList" class="log-list">
+              <div class="empty-state">กำลังโหลดรายชื่อ...</div>
+            </div>
+          </div>
+
+          <!-- ตั้งค่าพิกัดโรงงานปูคา -->
+          <div id="adminSettingsSection" class="hidden">
+            <form id="settingsForm">
+              <div class="form-group">
+                <label class="form-label" for="setLocationName">ชื่อสถานที่ / โรงงาน</label>
+                <input id="setLocationName" class="form-input" type="text" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setLat">ละติจูด (Latitude)</label>
+                <input id="setLat" class="form-input" type="number" step="0.000001" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setLng">ลองจิจูด (Longitude)</label>
+                <input id="setLng" class="form-input" type="number" step="0.000001" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setRadius">รัศมีที่อนุญาต (เมตร)</label>
+                <input id="setRadius" class="form-input" type="number" min="10" max="5000" required />
+              </div>
+
+              <button id="useCurrentGpsBtn" type="button" class="btn btn-outline btn-block" style="margin-bottom: 10px;">
+                📍 ดึงพิกัด GPS ปัจจุบันของฉันมาใส่
+              </button>
+              <button id="saveSettingsBtn" type="submit" class="btn btn-primary btn-block">
+                บันทึกการตั้งค่าพิกัด
+              </button>
+            </form>
+          </div>
+        </div>
+      </main>
+
+      <!-- แถบเมนูด้านล่าง (แสดงตามสิทธิ์) -->
+      <nav id="bottomNav" class="bottom-nav">
+        <button class="nav-item active" data-tab="tabAttendance" id="navAttendance" type="button">
+          <span class="nav-icon">⏱️</span>
+          <span>ลงเวลา</span>
+        </button>
+        <button class="nav-item hidden" data-tab="tabReports" id="navReports" type="button">
+          <span class="nav-icon">📊</span>
+          <span>ประวัติเวลา</span>
+        </button>
+        <button class="nav-item hidden" data-tab="tabAdmin" id="navAdmin" type="button">
+          <span class="nav-icon">⚙️</span>
+          <span>จัดการระบบ</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ขั้นตอนที่ 4: หน้าต่างทวนข้อมูลก่อนบันทึก -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon confirm">🕒</div>
+      <div class="modal-title">ยืนยันการบันทึกเวลา</div>
+      <div id="confirmSummary" class="modal-highlight">เข้างาน เวลา 08:00 น.</div>
+      <div id="confirmDetails" class="modal-desc">-</div>
+      <div class="modal-actions">
+        <button id="confirmCancelBtn" class="btn btn-secondary" type="button">ยกเลิก</button>
+        <button id="confirmOkBtn" class="btn btn-primary" type="button">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าต่างแจ้งเตือนทั่วไป (เช่น อยู่นอกพื้นที่ / บันทึกเวลาสำเร็จ) -->
+  <div id="alertModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true">
+    <div class="modal-card">
+      <div id="alertIcon" class="modal-icon success">✅</div>
+      <div id="alertTitle" class="modal-title">แจ้งเตือน</div>
+      <div id="alertMessage" class="modal-desc">-</div>
+      <button id="alertCloseBtn" class="btn btn-primary btn-block" type="button">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
