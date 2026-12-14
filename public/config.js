@@ -7,10 +7,10 @@
  */
 window.APP_CONFIG = {
   // ใส่ LIFF ID จาก LINE Developers Console (เช่น '2001234567-AbCdEfGh')
-  LIFF_ID: 'YOUR_LIFF_ID',
+  LIFF_ID: '2013163780-mr8nFxl1',
 
   // ใส่ Web App URL จากการ Deploy Google Apps Script (ลงท้ายด้วย /exec)
-  GAS_API_URL: 'YOUR_GAS_WEB_APP_URL',
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxxwo18WptntczOBQXJahnxiPeD1oluytyG6vBzFw3_CB2RHNiRGgk_Tg4nIaIUclYarw/exec',
 
   // โหมดทดสอบ (true = ทดสอบได้ทันทีโดยไม่ต้องเชื่อมต่อ LINE/Google Sheets)
   // ระบบจะเปิดโหมดทดสอบอัตโนมัติหากยังไม่ได้ใส่ LIFF_ID หรือ GAS_API_URL
