@@ -902,12 +902,14 @@
     el.usersList.innerHTML = sorted
       .map((u) => {
         const statusText = u.status === 'approved' ? 'อนุมัติแล้ว' : u.status === 'pending' ? 'รออนุมัติ' : 'ระงับใช้งาน';
-        const sType = u.shiftType === 'custom' ? 'custom' : 'normal';
+        const sType = u.shiftType === 'custom' ? 'custom' : (u.shiftType === 'flexible' ? 'flexible' : 'normal');
         const sStart = u.shiftStart || DEFAULT_SHIFT.shiftStart;
-        const bStart = u.breakStart || DEFAULT_SHIFT.breakStart;
-        const bEnd = u.breakEnd || DEFAULT_SHIFT.breakEnd;
+        const bStart = sType === 'flexible' ? DEFAULT_SHIFT.breakStart : (u.breakStart || DEFAULT_SHIFT.breakStart);
+        const bEnd = sType === 'flexible' ? DEFAULT_SHIFT.breakEnd : (u.breakEnd || DEFAULT_SHIFT.breakEnd);
         const sEnd = u.shiftEnd || DEFAULT_SHIFT.shiftEnd;
-        const shiftInfo = calculateShiftWorkInfo(sStart, bStart, bEnd, sEnd);
+        const shiftInfo = sType === 'flexible'
+          ? calculateFlexibleShiftInfo(sStart, sEnd)
+          : calculateShiftWorkInfo(sStart, bStart, bEnd, sEnd);
         const payType = u.payType === 'daily' ? 'daily' : 'monthly';
         const basePay = Number(u.basePay || 0);
         const extraPay = Number(u.extraPay || 0);
@@ -948,7 +950,8 @@
               <div class="shift-box-label">ตั้งค่ากะเวลาทำงาน (8 ชม./วัน · OT นับเมื่อเกิน 30 นาที)</div>
               <select class="form-select shift-type-select" style="padding: 6px 8px; font-size: 12px;">
                 <option value="normal" ${sType === 'normal' ? 'selected' : ''}>แบบปกติ (08:00-12:00, พัก 1 ชม., 13:00-17:00)</option>
-                <option value="custom" ${sType === 'custom' ? 'selected' : ''}>แบบกำหนดกะเอง (ครบ 8 ชม.)</option>
+                <option value="custom" ${sType === 'custom' ? 'selected' : ''}>แบบกำหนดกะเอง (ระบุเวลาพักตายตัว ครบ 8 ชม.)</option>
+                <option value="flexible" ${sType === 'flexible' ? 'selected' : ''}>แบบพิเศษ (ครบ 8 ชม. · พักยืดหยุ่น 1 ชม. เช่น 12:00 หรือ 13:00)</option>
               </select>
 
               <div class="custom-shift-fields ${sType === 'custom' ? '' : 'hidden'}">
@@ -973,6 +976,22 @@
                 <button type="button" class="btn btn-outline btn-sm auto-shift-btn" style="margin-top: 8px; width: 100%;">
                   ⚡ จัดกะครบ 8 ชม. + พัก 1 ชม. จากเวลาเข้างาน
                 </button>
+              </div>
+
+              <div class="flexible-shift-fields ${sType === 'flexible' ? '' : 'hidden'}">
+                <div class="shift-time-grid">
+                  <div class="shift-time-field">
+                    <label>เข้างาน</label>
+                    <input type="time" class="flex-start-input" value="${escapeHtml(sStart)}" />
+                  </div>
+                  <div class="shift-time-field">
+                    <label>เลิกงาน (ทำงาน 8 ชม. + พัก 1 ชม.)</label>
+                    <input type="time" class="flex-end-input" value="${escapeHtml(sEnd)}" readonly style="background: #f1f5f9;" />
+                  </div>
+                </div>
+                <div style="font-size: 11px; color: #475569; margin-top: 4px;">
+                  * พักกลางวัน 1 ชม. ยืดหยุ่นได้ตามหน้างาน (เช่น พัก 12:00 หรือ 13:00) ขอให้ทำงานครบ 8 ชม./วัน
+                </div>
               </div>
 
               <div class="shift-summary-pill ${shiftInfo.isEightHours ? 'ok' : 'warn'}">
@@ -1033,10 +1052,13 @@
     el.usersList.querySelectorAll('.user-row').forEach((row) => {
       const typeSel = row.querySelector('.shift-type-select');
       const customWrap = row.querySelector('.custom-shift-fields');
+      const flexWrap = row.querySelector('.flexible-shift-fields');
       const startIn = row.querySelector('.shift-start-input');
       const breakStartIn = row.querySelector('.break-start-input');
       const breakEndIn = row.querySelector('.break-end-input');
       const endIn = row.querySelector('.shift-end-input');
+      const flexStartIn = row.querySelector('.flex-start-input');
+      const flexEndIn = row.querySelector('.flex-end-input');
       const summaryPill = row.querySelector('.shift-summary-pill');
       const autoBtn = row.querySelector('.auto-shift-btn');
       const payTypeSel = row.querySelector('.pay-type-select');
@@ -1048,10 +1070,18 @@
       const saveBtn = row.querySelector('.save-user-btn');
 
       const refreshSummary = () => {
-        const isNormal = typeSel.value === 'normal';
-        const info = isNormal
-          ? calculateShiftWorkInfo(DEFAULT_SHIFT.shiftStart, DEFAULT_SHIFT.breakStart, DEFAULT_SHIFT.breakEnd, DEFAULT_SHIFT.shiftEnd)
-          : calculateShiftWorkInfo(startIn.value, breakStartIn.value, breakEndIn.value, endIn.value);
+        const mode = typeSel.value;
+        let info;
+        if (mode === 'normal') {
+          info = calculateShiftWorkInfo(DEFAULT_SHIFT.shiftStart, DEFAULT_SHIFT.breakStart, DEFAULT_SHIFT.breakEnd, DEFAULT_SHIFT.shiftEnd);
+        } else if (mode === 'flexible') {
+          const st = flexStartIn.value || DEFAULT_SHIFT.shiftStart;
+          const autoEnd = minutesToHHMM(timeToMinutes(st) + 540);
+          flexEndIn.value = autoEnd;
+          info = calculateFlexibleShiftInfo(st, autoEnd);
+        } else {
+          info = calculateShiftWorkInfo(startIn.value, breakStartIn.value, breakEndIn.value, endIn.value);
+        }
         summaryPill.textContent = info.summaryText;
         summaryPill.className = 'shift-summary-pill ' + (info.isEightHours ? 'ok' : 'warn');
       };
@@ -1068,12 +1098,13 @@
       otRateIn.addEventListener('input', refreshOtHint);
 
       typeSel.addEventListener('change', () => {
-        const isCustom = typeSel.value === 'custom';
-        customWrap.classList.toggle('hidden', !isCustom);
+        const mode = typeSel.value;
+        customWrap.classList.toggle('hidden', mode !== 'custom');
+        flexWrap.classList.toggle('hidden', mode !== 'flexible');
         refreshSummary();
       });
 
-      [startIn, breakStartIn, breakEndIn, endIn].forEach((inp) => {
+      [startIn, breakStartIn, breakEndIn, endIn, flexStartIn].forEach((inp) => {
         inp.addEventListener('change', refreshSummary);
       });
 
@@ -1131,6 +1162,16 @@
             breakStart: breakStartIn.value,
             breakEnd: breakEndIn.value,
             shiftEnd: endIn.value
+          };
+        } else if (shiftType === 'flexible') {
+          const st = flexStartIn.value || DEFAULT_SHIFT.shiftStart;
+          const autoEnd = minutesToHHMM(timeToMinutes(st) + 540);
+          shiftPayload = {
+            shiftType: 'flexible',
+            shiftStart: st,
+            breakStart: 'ยืดหยุ่น',
+            breakEnd: '1 ชม.',
+            shiftEnd: autoEnd
           };
         }
 
@@ -1968,11 +2009,28 @@
 
   function formatShiftSummary(user) {
     const s = (user && user.shiftStart) || DEFAULT_SHIFT.shiftStart;
+    const e = (user && user.shiftEnd) || DEFAULT_SHIFT.shiftEnd;
+    if (user && user.shiftType === 'flexible') {
+      return `พิเศษ ${s}-${e} (ครบ 8 ชม. · พักยืดหยุ่น 1 ชม.)`;
+    }
     const bs = (user && user.breakStart) || DEFAULT_SHIFT.breakStart;
     const be = (user && user.breakEnd) || DEFAULT_SHIFT.breakEnd;
-    const e = (user && user.shiftEnd) || DEFAULT_SHIFT.shiftEnd;
     const prefix = user && user.shiftType === 'custom' ? 'กำหนดเอง' : 'ปกติ';
     return `${prefix} ${s}-${bs}, ${be}-${e}`;
+  }
+
+  function calculateFlexibleShiftInfo(sStart, sEnd) {
+    const m1 = timeToMinutes(sStart);
+    const m4 = timeToMinutes(sEnd);
+    if (isNaN(m1) || isNaN(m4)) {
+      return { valid: false, isEightHours: false, summaryText: 'กรุณาระบุเวลาเข้างานให้ถูกต้อง' };
+    }
+    const otStartHHMM = minutesToHHMM(m4 + 30);
+    return {
+      valid: true,
+      isEightHours: true,
+      summaryText: `ทำงาน 8 ชม. (พักยืดหยุ่น 1 ชม. เช่น 12:00 หรือ 13:00) · OT นับหลัง ${otStartHHMM} น.`
+    };
   }
 
   function autoFill8HourShift(startHHMM) {
