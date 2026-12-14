@@ -838,6 +838,14 @@
             </div>
 
             <div class="user-row-actions">
+              <div class="shift-time-field">
+                <label>ชื่อพนักงาน (แก้ไขได้)</label>
+                <input type="text" class="form-input user-name-input" style="padding: 6px 8px; font-size: 12px;" value="${escapeHtml(u.name)}" />
+              </div>
+              <div class="shift-time-field">
+                <label>แผนก</label>
+                <input type="text" class="form-input user-dept-input" style="padding: 6px 8px; font-size: 12px;" value="${escapeHtml(u.department || '')}" />
+              </div>
               <select class="form-select user-role-select" style="padding: 6px 8px; font-size: 12px;">
                 <option value="User" ${u.role === 'User' ? 'selected' : ''}>ผู้ใช้ทั่วไป</option>
                 <option value="HR" ${u.role === 'HR' ? 'selected' : ''}>HR</option>
@@ -980,9 +988,16 @@
 
       saveBtn.addEventListener('click', async () => {
         const targetUserId = row.dataset.uid;
+        const name = row.querySelector('.user-name-input').value.trim();
+        const department = row.querySelector('.user-dept-input').value.trim();
         const role = row.querySelector('.user-role-select').value;
         const status = row.querySelector('.user-status-select').value;
         const shiftType = typeSel.value;
+
+        if (!name) {
+          showAlert('กรุณากรอกชื่อพนักงาน', 'ชื่อพนักงานต้องไม่ว่างเปล่า', 'danger');
+          return;
+        }
 
         let shiftPayload = {
           shiftType: 'normal',
@@ -1019,6 +1034,8 @@
               action: 'updateUser',
               userId: state.user.userId,
               targetUserId,
+              name,
+              department,
               role,
               status,
               payType: payTypeSel.value,
@@ -1277,6 +1294,8 @@
       case 'updateUser': {
         const target = db.users.find((u) => u.userId === payload.targetUserId);
         if (!target) return { ok: false, error: 'ไม่พบพนักงาน' };
+        if (payload.name !== undefined) target.name = String(payload.name).trim();
+        if (payload.department !== undefined) target.department = String(payload.department).trim();
         if (payload.role) target.role = payload.role;
         if (payload.status) target.status = payload.status;
         if (payload.shiftType) {
