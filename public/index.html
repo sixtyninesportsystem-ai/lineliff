@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261214b" />
+  <link rel="stylesheet" href="styles.css?v=20261214e" />
   <!-- LINE LIFF SDK -->
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
@@ -196,9 +196,11 @@
             <span id="myDashPeriodLabel" style="font-size: 12px; color: #059669;">-</span>
           </div>
 
-          <div class="mode-toggle" style="margin-bottom: 10px;">
-            <button id="myDashModeDay" class="mode-btn active" type="button">ดูรายวัน</button>
-            <button id="myDashModeMonth" class="mode-btn" type="button">ดูทั้งเดือน</button>
+          <div class="mode-toggle mode-toggle-4" style="margin-bottom: 10px;">
+            <button id="myDashModeDay" class="mode-btn active" type="button">รายวัน</button>
+            <button id="myDashModeHalf1" class="mode-btn" type="button">งวด 1 (1–15)</button>
+            <button id="myDashModeHalf2" class="mode-btn" type="button">งวด 2 (16–สิ้นเดือน)</button>
+            <button id="myDashModeMonth" class="mode-btn" type="button">ทั้งเดือน</button>
           </div>
 
           <div class="filter-row" style="grid-template-columns: 1fr auto;">
@@ -303,9 +305,11 @@
               <button id="exportAdminDailyCsvBtn" class="btn btn-outline btn-sm" type="button">ส่งออก CSV</button>
             </div>
 
-            <div class="mode-toggle" style="margin-bottom: 10px;">
-              <button id="adminDashModeDay" class="mode-btn active" type="button">ดูรายวัน</button>
-              <button id="adminDashModeMonth" class="mode-btn" type="button">ดูทั้งเดือน</button>
+            <div class="mode-toggle mode-toggle-4" style="margin-bottom: 10px;">
+              <button id="adminDashModeDay" class="mode-btn active" type="button">รายวัน</button>
+              <button id="adminDashModeHalf1" class="mode-btn" type="button">งวด 1 (1–15)</button>
+              <button id="adminDashModeHalf2" class="mode-btn" type="button">งวด 2 (16–สิ้นเดือน)</button>
+              <button id="adminDashModeMonth" class="mode-btn" type="button">ทั้งเดือน</button>
             </div>
 
             <div class="filter-row" style="grid-template-columns: 1fr 1fr;">
@@ -423,7 +427,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261214d"></script>
-  <script src="app.js?v=20261214d"></script>
+  <script src="config.js?v=20261214e"></script>
+  <script src="app.js?v=20261214e"></script>
 </body>
 </html>

@@ -1027,16 +1027,37 @@ body {
   border: 1px solid var(--border);
 }
 
+.mode-toggle-4 {
+  grid-template-columns: 1fr 1fr;
+}
+
 .mode-btn {
   border: none;
   background: transparent;
-  padding: 7px 10px;
+  padding: 7px 8px;
   border-radius: 8px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
+}
+
+.daily-emp-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.emp-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e2e8f0;
+  background: #e2e8f0;
+  flex-shrink: 0;
 }
 
 .mode-btn.active {

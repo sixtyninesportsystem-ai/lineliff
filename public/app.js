@@ -316,6 +316,8 @@
 
     myDashPeriodLabel: document.getElementById('myDashPeriodLabel'),
     myDashModeDay: document.getElementById('myDashModeDay'),
+    myDashModeHalf1: document.getElementById('myDashModeHalf1'),
+    myDashModeHalf2: document.getElementById('myDashModeHalf2'),
     myDashModeMonth: document.getElementById('myDashModeMonth'),
     myDashDate: document.getElementById('myDashDate'),
     myDashMonth: document.getElementById('myDashMonth'),
@@ -351,6 +353,8 @@
     openAdminSummaryBtn: document.getElementById('openAdminSummaryBtn'),
 
     adminDashModeDay: document.getElementById('adminDashModeDay'),
+    adminDashModeHalf1: document.getElementById('adminDashModeHalf1'),
+    adminDashModeHalf2: document.getElementById('adminDashModeHalf2'),
     adminDashModeMonth: document.getElementById('adminDashModeMonth'),
     adminDailyDate: document.getElementById('adminDailyDate'),
     adminDailyMonth: document.getElementById('adminDailyMonth'),
@@ -1238,26 +1242,29 @@
     const d = res.dashboard;
     const me = (d.employees && d.employees[0]) || { workDays: 0, lateDays: 0, lateMinutes: 0, otHours: 0, days: [] };
 
-    el.myDashPeriodLabel.textContent = mode === 'month' ? `เดือน ${d.period}` : `วันที่ ${d.period}`;
+    const isHalf = mode === 'half1' || mode === 'half2';
+    el.myDashPeriodLabel.textContent = formatPeriodLabel(mode, d.period);
     el.myStatWorkDays.textContent = me.workDays;
     el.myStatLate.textContent = me.lateDays;
     el.myStatOtHours.textContent = me.otHours;
     el.myStatIncome.textContent = formatMoney(me.estimatedPay || 0);
 
-    // สรุปรายได้ของช่วงที่เลือก (ดูได้อย่างเดียว — Admin เป็นผู้กำหนดอัตรา)
-    if (me.workDays > 0 || (mode === 'month' && (me.estimatedPay || 0) > 0)) {
+    // สรุปรายได้ของช่วงที่เลือก (ดูได้อย่างเดียว — Admin เป็นผู้กำหนดอัตรา, งวด 15 วันหาร 2)
+    if (me.workDays > 0 || ((mode === 'month' || isHalf) && (me.estimatedPay || 0) > 0)) {
       const isDaily = me.payType === 'daily';
       const baseLabel = isDaily
         ? `ค่าแรง ${me.workDays} วัน × ${formatMoney(me.basePay)} ฿`
-        : (mode === 'month' ? 'เงินเดือน' : 'เงินเดือนเฉลี่ย/วัน');
+        : (isHalf ? 'เงินเดือน (÷2 งวด 15 วัน)' : (mode === 'month' ? 'เงินเดือน' : 'เงินเดือนเฉลี่ย/วัน'));
       const parts = [`${baseLabel} = ${formatMoney(me.baseEarned || 0)} ฿`];
       if ((me.otPay || 0) > 0) parts.push(`OT ${me.otHours} ชม. = ${formatMoney(me.otPay)} ฿`);
-      if ((me.extraEarned || 0) > 0) parts.push(`เงินพิเศษ = ${formatMoney(me.extraEarned)} ฿`);
+      if ((me.extraEarned || 0) > 0) {
+        parts.push(`${isHalf ? 'เงินพิเศษ (÷2)' : 'เงินพิเศษ'} = ${formatMoney(me.extraEarned)} ฿`);
+      }
 
       el.myDashIncomeBar.classList.remove('hidden');
       el.myDashIncomeBar.innerHTML = `
         <div style="display:flex; flex-direction:column; gap:2px;">
-          <span>💰 รายได้${mode === 'month' ? 'ทั้งเดือน' : 'วันนี้'} (ประมาณการ)</span>
+          <span>💰 รายได้${escapeHtml(formatPeriodLabel(mode, d.period))}</span>
           <span style="font-size:11px; font-weight:500; color:#6d28d9;">${escapeHtml(parts.join(' · '))}</span>
         </div>
         <span style="font-size:16px;">${formatMoney(me.estimatedPay || 0)} ฿</span>
@@ -1357,9 +1364,10 @@
     el.adminStatOtHours.textContent = d.totals.totalOtHours;
     el.adminStatOtPay.textContent = formatMoney(d.totals.totalOtPay || 0);
 
+    const isHalf = mode === 'half1' || mode === 'half2';
     el.adminTotalPayrollBar.classList.remove('hidden');
     el.adminTotalPayrollBar.innerHTML = `
-      <span>💰 ประมาณการรายได้รวม (${mode === 'month' ? 'ทั้งเดือน ' + escapeHtml(d.period) : 'วันที่ ' + escapeHtml(d.period)})</span>
+      <span>💰 ยอดทำจ่ายรวม (${escapeHtml(formatPeriodLabel(mode, d.period))})</span>
       <span>${formatMoney(d.totals.totalEstimatedPay || 0)} ฿</span>
     `;
 
@@ -1387,9 +1395,15 @@
 
     el.adminDailyList.innerHTML = d.employees
       .map((emp) => {
+        const avatarSrc = emp.pictureUrl || createAvatarSvg((emp.name || 'U').charAt(0), '#059669');
         const payLabel = emp.payType === 'daily'
-          ? `รายวัน ${formatMoney(emp.basePay)} ฿`
-          : `เงินเดือน ${formatMoney(emp.basePay)} ฿`;
+          ? `รายวัน ${formatMoney(emp.basePay)} ฿ (${emp.workDays} วัน = ${formatMoney(emp.baseEarned || 0)} ฿)`
+          : (isHalf
+              ? `เงินเดือน (÷2): ${formatMoney(emp.baseEarned || 0)} ฿`
+              : `เงินเดือน ${formatMoney(emp.basePay)} ฿`);
+        const extraChip = (emp.extraEarned || 0) > 0
+          ? `<span class="metric-chip">${isHalf ? 'เงินพิเศษ (÷2)' : 'เงินพิเศษ'}: ${formatMoney(emp.extraEarned)} ฿</span>`
+          : (emp.extraPay > 0 && mode === 'day' ? `<span class="metric-chip">เงินพิเศษ/งวด: ${formatMoney(emp.extraPay / 2)} ฿</span>` : '');
         const lateBadge = emp.lateDays > 0
           ? `<span class="time-status-tag late">สาย ${emp.lateDays} ครั้ง (${formatDurationThai(emp.lateMinutes)})</span>`
           : `<span class="time-status-tag ok">ไม่สาย</span>`;
@@ -1410,9 +1424,12 @@
         return `
           <div class="daily-emp-card">
             <div class="daily-emp-top">
-              <div>
-                <div class="log-main">${escapeHtml(emp.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(emp.department)})</span></div>
-                <div class="log-sub">${escapeHtml(emp.shiftSummary)}</div>
+              <div class="daily-emp-identity">
+                <img class="emp-avatar" src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(emp.name)}" />
+                <div style="min-width: 0;">
+                  <div class="log-main">${escapeHtml(emp.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(emp.department)})</span></div>
+                  <div class="log-sub">${escapeHtml(emp.shiftSummary)}</div>
+                </div>
               </div>
               ${lateBadge}
             </div>
@@ -1420,8 +1437,8 @@
               <span class="metric-chip">มาทำงาน: ${emp.workDays} วัน</span>
               <span class="metric-chip ot">OT: ${emp.otHours} ชม. (${formatMoney(emp.otPay || 0)} ฿)</span>
               <span class="metric-chip">${payLabel}</span>
-              ${emp.extraPay > 0 ? `<span class="metric-chip">เงินพิเศษ: ${formatMoney(emp.extraPay)} ฿</span>` : ''}
-              <span class="metric-chip money">รวมประมาณการ: ${formatMoney(emp.estimatedPay || 0)} ฿</span>
+              ${extraChip}
+              <span class="metric-chip money">${isHalf ? 'ยอดจ่ายงวดนี้' : 'รวมประมาณการ'}: ${formatMoney(emp.estimatedPay || 0)} ฿</span>
             </div>
             ${daysHtml}
           </div>
@@ -1650,8 +1667,9 @@
         const requester = db.users.find((u) => u.userId === payload.userId);
         const isAdmin = requester && requester.role === 'Admin';
         const scope = isAdmin && payload.scope === 'all' ? 'all' : 'self';
-        const mode = payload.mode === 'month' ? 'month' : 'day';
-        const period = mode === 'month' ? (payload.month || today.slice(0, 7)) : (payload.date || today);
+        const rawMode = String(payload.mode || 'day');
+        const mode = (rawMode === 'month' || rawMode === 'half1' || rawMode === 'half2') ? rawMode : 'day';
+        const period = mode === 'day' ? (payload.date || today) : (payload.month || today.slice(0, 7));
         const targetUid = scope === 'all' ? (payload.targetUserId || '') : payload.userId;
         return {
           ok: true,
@@ -1800,12 +1818,16 @@
     const setMyDashMode = (mode) => {
       state.myDashMode = mode;
       el.myDashModeDay.classList.toggle('active', mode === 'day');
+      el.myDashModeHalf1.classList.toggle('active', mode === 'half1');
+      el.myDashModeHalf2.classList.toggle('active', mode === 'half2');
       el.myDashModeMonth.classList.toggle('active', mode === 'month');
       el.myDashDate.classList.toggle('hidden', mode !== 'day');
-      el.myDashMonth.classList.toggle('hidden', mode !== 'month');
+      el.myDashMonth.classList.toggle('hidden', mode === 'day');
       loadMyDashboard();
     };
     el.myDashModeDay.addEventListener('click', () => setMyDashMode('day'));
+    el.myDashModeHalf1.addEventListener('click', () => setMyDashMode('half1'));
+    el.myDashModeHalf2.addEventListener('click', () => setMyDashMode('half2'));
     el.myDashModeMonth.addEventListener('click', () => setMyDashMode('month'));
     el.reloadMyDashBtn.addEventListener('click', loadMyDashboard);
 
@@ -1815,12 +1837,16 @@
     const setAdminDashMode = (mode) => {
       state.adminDashMode = mode;
       el.adminDashModeDay.classList.toggle('active', mode === 'day');
+      el.adminDashModeHalf1.classList.toggle('active', mode === 'half1');
+      el.adminDashModeHalf2.classList.toggle('active', mode === 'half2');
       el.adminDashModeMonth.classList.toggle('active', mode === 'month');
       el.adminDailyDate.classList.toggle('hidden', mode !== 'day');
-      el.adminDailyMonth.classList.toggle('hidden', mode !== 'month');
+      el.adminDailyMonth.classList.toggle('hidden', mode === 'day');
       loadAdminDailySummary();
     };
     el.adminDashModeDay.addEventListener('click', () => setAdminDashMode('day'));
+    el.adminDashModeHalf1.addEventListener('click', () => setAdminDashMode('half1'));
+    el.adminDashModeHalf2.addEventListener('click', () => setAdminDashMode('half2'));
     el.adminDashModeMonth.addEventListener('click', () => setAdminDashMode('month'));
     el.adminDashUserFilter.addEventListener('change', loadAdminDailySummary);
     el.reloadAdminDailyBtn.addEventListener('click', loadAdminDailySummary);
@@ -2228,7 +2254,15 @@
     let totalEstimatedPay = 0;
 
     users.forEach((u) => {
-      const uLogs = db.logs.filter((l) => l.userId === u.userId && l.timestamp.startsWith(periodPrefix));
+      const uLogs = db.logs.filter((l) => {
+        if (l.userId !== u.userId || !l.timestamp.startsWith(periodPrefix)) return false;
+        if (mode === 'half1' || mode === 'half2') {
+          const dayNum = Number(l.timestamp.slice(8, 10));
+          if (mode === 'half1' && (dayNum < 1 || dayNum > 15)) return false;
+          if (mode === 'half2' && dayNum < 16) return false;
+        }
+        return true;
+      });
       const byDate = {};
       uLogs.forEach((l) => {
         const dKey = l.timestamp.slice(0, 10);
@@ -2324,6 +2358,7 @@
         name: u.name,
         department: u.department,
         role: u.role,
+        pictureUrl: u.pictureUrl || '',
         shiftSummary: formatShiftSummary(u),
         workDays: empWorkDays,
         lateDays: empLateDays,
@@ -2337,10 +2372,20 @@
         const basePay = Number(u.basePay || 0);
         const extraPay = Number(u.extraPay || 0);
         const otPay = Math.round(empOtHours * otRate * 100) / 100;
-        const baseEarned = u.payType === 'daily'
-          ? empWorkDays * basePay
-          : (mode === 'month' ? basePay : (empWorkDays > 0 ? Math.round((basePay / 30) * 100) / 100 : 0));
-        const extraEarned = mode === 'month' ? extraPay : 0;
+        const isHalf = mode === 'half1' || mode === 'half2';
+        let baseEarned = 0;
+        if (u.payType === 'daily') {
+          baseEarned = empWorkDays * basePay;
+        } else if (isHalf) {
+          baseEarned = Math.round((basePay / 2) * 100) / 100;
+        } else if (mode === 'month') {
+          baseEarned = basePay;
+        } else {
+          baseEarned = empWorkDays > 0 ? Math.round((basePay / 30) * 100) / 100 : 0;
+        }
+        const extraEarned = isHalf
+          ? Math.round((extraPay / 2) * 100) / 100
+          : (mode === 'month' ? extraPay : 0);
         const estimatedPay = Math.round((baseEarned + extraEarned + otPay) * 100) / 100;
 
         empObj.payType = u.payType || 'monthly';
@@ -2372,6 +2417,13 @@
     }
 
     return { scope, mode, period: periodPrefix, totals, lateAlerts, employees };
+  }
+
+  function formatPeriodLabel(mode, period) {
+    if (mode === 'half1') return `งวด 1 (1–15) เดือน ${period}`;
+    if (mode === 'half2') return `งวด 2 (16–สิ้นเดือน) เดือน ${period}`;
+    if (mode === 'month') return `ทั้งเดือน ${period}`;
+    return `วันที่ ${period}`;
   }
 
   function formatMoney(num) {
