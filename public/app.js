@@ -300,8 +300,18 @@
     refreshGpsBtn: document.getElementById('refreshGpsBtn'),
     privilegedGpsNote: document.getElementById('privilegedGpsNote'),
 
-    btnCheckIn: document.getElementById('btnCheckIn'),
-    btnCheckOut: document.getElementById('btnCheckOut'),
+    btnMorningIn: document.getElementById('btnMorningIn'),
+    btnBreakOut: document.getElementById('btnBreakOut'),
+    btnAfternoonIn: document.getElementById('btnAfternoonIn'),
+    btnEveningOut: document.getElementById('btnEveningOut'),
+    btnOtOut: document.getElementById('btnOtOut'),
+    subMorningIn: document.getElementById('subMorningIn'),
+    subBreakOut: document.getElementById('subBreakOut'),
+    subAfternoonIn: document.getElementById('subAfternoonIn'),
+    subEveningOut: document.getElementById('subEveningOut'),
+    subOtOut: document.getElementById('subOtOut'),
+    scanChecklist: document.getElementById('scanChecklist'),
+    scanProgressBadge: document.getElementById('scanProgressBadge'),
     todayCountBadge: document.getElementById('todayCountBadge'),
     todayLogsList: document.getElementById('todayLogsList'),
 
@@ -521,8 +531,66 @@
     el.privilegedGpsNote.classList.toggle('hidden', !isPrivileged);
 
     renderAdminHomeAlerts();
+    renderShiftScanButtons();
     renderTodayLogs();
     populateSettingsForm();
+  }
+
+  /**
+   * ปรับข้อความเวลาบนปุ่มสแกนทั้ง 4 รอบ + OT ให้ตรงตามกะของพนักงานแต่ละคน
+   */
+  function renderShiftScanButtons() {
+    const u = state.user;
+    if (!u) return;
+
+    const sStart = u.shiftStart || DEFAULT_SHIFT.shiftStart;
+    const sEnd = u.shiftEnd || DEFAULT_SHIFT.shiftEnd;
+    const otStart = minutesToHHMM(timeToMinutes(sEnd) + 30);
+
+    el.subMorningIn.textContent = `ก่อน ${sStart} น.`;
+    if (u.shiftType === 'flexible') {
+      el.subBreakOut.textContent = 'พักยืดหยุ่น 1 ชม.';
+      el.subAfternoonIn.textContent = 'ภายใน 1 ชม.';
+    } else {
+      el.subBreakOut.textContent = `${u.breakStart || DEFAULT_SHIFT.breakStart} น.`;
+      el.subAfternoonIn.textContent = `ก่อน ${u.breakEnd || DEFAULT_SHIFT.breakEnd} น.`;
+    }
+    el.subEveningOut.textContent = `${sEnd} น.`;
+    el.subOtOut.textContent = `หลัง ${otStart} น. เป็นต้นไป (คิดทีละ 0.5 ชม.)`;
+
+    renderScanChecklist();
+  }
+
+  function renderScanChecklist() {
+    const logs = state.todayLogs || [];
+    const findTime = (types) => {
+      const found = logs.find((l) => types.includes(l.type));
+      return found ? (found.timestamp.split(' ')[1] || '').slice(0, 5) : '';
+    };
+
+    const steps = [
+      { label: '1.เข้าเช้า', time: findTime(['เข้าเช้า', 'เข้างาน']), btn: el.btnMorningIn },
+      { label: '2.ออกพัก', time: findTime(['ออกพัก']), btn: el.btnBreakOut },
+      { label: '3.เข้าบ่าย', time: findTime(['เข้าบ่าย']), btn: el.btnAfternoonIn },
+      { label: '4.ออกเย็น', time: findTime(['ออกเย็น', 'ออกงาน']), btn: el.btnEveningOut }
+    ];
+
+    const doneCount = steps.filter((s) => !!s.time).length;
+    el.scanProgressBadge.textContent = `${doneCount}/4 รอบ`;
+    steps.forEach((s) => {
+      if (s.btn) s.btn.classList.toggle('scanned', !!s.time);
+    });
+
+    el.scanChecklist.innerHTML = steps
+      .map(
+        (s) => `
+          <div class="scan-chip ${s.time ? 'done' : ''}">
+            <div>${s.time ? '✓ ' : ''}${s.label}</div>
+            <div class="scan-chip-time">${s.time ? s.time + ' น.' : 'รอสแกน'}</div>
+          </div>
+        `
+      )
+      .join('');
   }
 
   /**
@@ -566,6 +634,7 @@
   }
 
   function renderTodayLogs() {
+    renderScanChecklist();
     el.todayCountBadge.textContent = `${state.todayLogs.length} รายการ`;
     if (!state.todayLogs.length) {
       el.todayLogsList.innerHTML = '<div class="empty-state">ยังไม่มีรายการลงเวลาวันนี้</div>';
@@ -574,7 +643,7 @@
 
     el.todayLogsList.innerHTML = state.todayLogs
       .map((item) => {
-        const isIn = item.type === 'เข้างาน';
+        const isIn = item.type === 'เข้าเช้า' || item.type === 'เข้าบ่าย' || item.type === 'เข้างาน';
         const timePart = item.timestamp.split(' ')[1] || item.timestamp;
         return `
           <div class="log-item">
@@ -731,7 +800,8 @@
     const dateThai = formatThaiDate(now);
 
     el.confirmSummary.textContent = `${type} เวลา ${hhmm} น.`;
-    el.confirmSummary.className = 'modal-highlight' + (type === 'ออกงาน' ? ' checkout' : '');
+    const isOutStyle = type === 'ออกพัก' || type === 'ออกเย็น' || type === 'ออกงาน' || type === 'ออก OT';
+    el.confirmSummary.className = 'modal-highlight' + (isOutStyle ? ' checkout' : '');
 
     const areaText = state.gps.distance !== null
       ? `${state.gps.inArea ? 'อยู่ในพื้นที่' : 'อยู่นอกพื้นที่'} (${state.gps.distance} เมตร)`
@@ -810,8 +880,8 @@
 
     state.allLogs = res.logs || [];
     const total = state.allLogs.length;
-    const countIn = state.allLogs.filter((l) => l.type === 'เข้างาน').length;
-    const countOut = state.allLogs.filter((l) => l.type === 'ออกงาน').length;
+    const countIn = state.allLogs.filter((l) => l.type === 'เข้าเช้า' || l.type === 'เข้าบ่าย' || l.type === 'เข้างาน').length;
+    const countOut = state.allLogs.filter((l) => l.type === 'ออกพัก' || l.type === 'ออกเย็น' || l.type === 'ออก OT' || l.type === 'ออกงาน').length;
 
     el.statTotal.textContent = total;
     el.statIn.textContent = countIn;
@@ -824,7 +894,7 @@
 
     el.allLogsList.innerHTML = state.allLogs
       .map((item) => {
-        const isIn = item.type === 'เข้างาน';
+        const isIn = item.type === 'เข้าเช้า' || item.type === 'เข้าบ่าย' || item.type === 'เข้างาน';
         const distText = item.distance !== '-' && item.distance !== null && item.distance !== undefined
           ? `${item.distance} ม.`
           : '-';
@@ -1294,16 +1364,19 @@
         const statusCls = day.lateMinutes > 0 ? 'late' : 'ok';
         const otChip = day.otHours > 0 ? `<span class="time-status-tag ot">OT ${day.otHours} ชม.</span>` : '';
         const lateLine = day.lateMinutes > 0
-          ? `<div class="day-late-line">⏰ เข้าสาย ${escapeHtml(formatDurationThai(day.lateMinutes))} (เข้างาน ${escapeHtml(day.checkInTime)} น.)</div>`
+          ? `<div class="day-late-line">⏰ สายรวม ${escapeHtml(formatDurationThai(day.lateMinutes))}</div>`
           : '';
         const incomeParts = [`ค่าแรง ${formatMoney(day.dayBasePay || 0)} ฿`];
         if ((day.dayOtPay || 0) > 0) incomeParts.push(`OT ${formatMoney(day.dayOtPay)} ฿`);
+        const breakPart = (day.breakOutTime && day.breakOutTime !== '-') || (day.afternoonInTime && day.afternoonInTime !== '-')
+          ? ` · พัก: ${escapeHtml(day.breakOutTime || '-')}-${escapeHtml(day.afternoonInTime || '-')}`
+          : '';
         return `
           <div class="day-card">
             <div class="day-card-top">
               <div>
                 <div class="log-main">${escapeHtml(formatThaiDate(new Date(day.date + 'T00:00:00')))} ${otChip}</div>
-                <div class="log-sub">เข้า: ${escapeHtml(day.checkInTime)} น. · ออก: ${escapeHtml(day.checkOutTime)} น.</div>
+                <div class="log-sub">เช้า: ${escapeHtml(day.checkInTime)}${breakPart} · ออก: ${escapeHtml(day.checkOutTime)}</div>
               </div>
               <span class="time-status-tag ${statusCls}">${escapeHtml(day.statusText)}</span>
             </div>
@@ -1411,12 +1484,18 @@
         const daysHtml = emp.days && emp.days.length
           ? `<div class="emp-days-breakdown">${emp.days
               .map(
-                (day) => `
-                  <div class="emp-day-line">
-                    <span><strong>${escapeHtml(day.date)}</strong> · เข้า ${escapeHtml(day.checkInTime)} / ออก ${escapeHtml(day.checkOutTime)}</span>
-                    <span>${day.lateMinutes > 0 ? `<span style="color:#dc2626; font-weight:600;">สาย ${day.lateMinutes} น.</span>` : 'ตรงเวลา'}${day.otHours > 0 ? ` · <span style="color:#6d28d9; font-weight:600;">OT ${day.otHours} ชม.</span>` : ''} · <strong style="color:#065f46;">${formatMoney(day.dayIncome || 0)} ฿</strong></span>
-                  </div>
-                `
+                (day) => {
+                  const breakStr = (day.breakOutTime && day.breakOutTime !== '-') || (day.afternoonInTime && day.afternoonInTime !== '-')
+                    ? ` | พัก ${escapeHtml(day.breakOutTime || '-')}-${escapeHtml(day.afternoonInTime || '-')}`
+                    : '';
+                  const scanBadge = day.normalScanCount !== undefined ? ` (${day.normalScanCount}/4)` : '';
+                  return `
+                    <div class="emp-day-line">
+                      <span><strong>${escapeHtml(day.date)}</strong>${scanBadge} · เช้า ${escapeHtml(day.checkInTime)}${breakStr} | ออก ${escapeHtml(day.checkOutTime)}</span>
+                      <span>${day.lateMinutes > 0 ? `<span style="color:#dc2626; font-weight:600;">สาย ${day.lateMinutes} น.</span>` : 'ตรงเวลา'}${day.otHours > 0 ? ` · <span style="color:#6d28d9; font-weight:600;">OT ${day.otHours} ชม.</span>` : ''} · <strong style="color:#065f46;">${formatMoney(day.dayIncome || 0)} ฿</strong></span>
+                    </div>
+                  `;
+                }
               )
               .join('')}</div>`
           : '<div class="emp-days-breakdown"><div class="emp-day-line">ยังไม่มีรายการลงเวลาในช่วงนี้</div></div>';
@@ -1751,10 +1830,13 @@
 
     el.recheckStatusBtn.addEventListener('click', () => loadUserAndAppState());
 
-    // GPS & Attendance buttons
+    // GPS & Attendance buttons (4 รอบปกติ + ออก OT)
     el.refreshGpsBtn.addEventListener('click', () => checkGpsStatus());
-    el.btnCheckIn.addEventListener('click', () => handleAttendanceButtonClick('เข้างาน'));
-    el.btnCheckOut.addEventListener('click', () => handleAttendanceButtonClick('ออกงาน'));
+    el.btnMorningIn.addEventListener('click', () => handleAttendanceButtonClick('เข้าเช้า'));
+    el.btnBreakOut.addEventListener('click', () => handleAttendanceButtonClick('ออกพัก'));
+    el.btnAfternoonIn.addEventListener('click', () => handleAttendanceButtonClick('เข้าบ่าย'));
+    el.btnEveningOut.addEventListener('click', () => handleAttendanceButtonClick('ออกเย็น'));
+    el.btnOtOut.addEventListener('click', () => handleAttendanceButtonClick('ออก OT'));
 
     // Confirmation modal (Step 4)
     el.confirmCancelBtn.addEventListener('click', () => {
@@ -1932,8 +2014,9 @@
   }
 
   function setAttendanceButtonsDisabled(disabled) {
-    el.btnCheckIn.disabled = disabled;
-    el.btnCheckOut.disabled = disabled;
+    [el.btnMorningIn, el.btnBreakOut, el.btnAfternoonIn, el.btnEveningOut, el.btnOtOut].forEach((b) => {
+      if (b) b.disabled = disabled;
+    });
   }
 
   // ==========================================================================
@@ -2105,12 +2188,32 @@
   function evaluateAttendanceMetrics(nowDate, type, user) {
     const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
     const startMin = timeToMinutes((user && user.shiftStart) || DEFAULT_SHIFT.shiftStart);
+    const breakStartMin = timeToMinutes((user && user.breakStart) || DEFAULT_SHIFT.breakStart);
+    const breakEndMin = timeToMinutes((user && user.breakEnd) || DEFAULT_SHIFT.breakEnd);
     const endMin = timeToMinutes((user && user.shiftEnd) || DEFAULT_SHIFT.shiftEnd);
 
-    if (type === 'เข้างาน') {
+    if (type === 'เข้าเช้า' || type === 'เข้างาน') {
       const lateMin = nowMin - startMin;
       if (lateMin <= 0) return { statusText: 'ตรงเวลา', otHours: 0, lateMinutes: 0 };
       return { statusText: `สาย ${formatDurationThai(lateMin)}`, otHours: 0, lateMinutes: lateMin };
+    }
+
+    if (type === 'ออกพัก') {
+      if (user && user.shiftType === 'flexible') {
+        return { statusText: `ออกพัก ${formatTimeHHMM(nowDate)} น.`, otHours: 0, lateMinutes: 0 };
+      }
+      const diffBreak = nowMin - breakStartMin;
+      if (diffBreak < 0) return { statusText: `ออกพักก่อน ${formatDurationThai(Math.abs(diffBreak))}`, otHours: 0, lateMinutes: 0 };
+      return { statusText: 'ออกพักปกติ', otHours: 0, lateMinutes: 0 };
+    }
+
+    if (type === 'เข้าบ่าย') {
+      if (user && user.shiftType === 'flexible') {
+        return { statusText: 'เข้าบ่ายตรงเวลา', otHours: 0, lateMinutes: 0 };
+      }
+      const lateAft = nowMin - breakEndMin;
+      if (lateAft <= 0) return { statusText: 'เข้าบ่ายตรงเวลา', otHours: 0, lateMinutes: 0 };
+      return { statusText: `เข้าบ่ายสาย ${formatDurationThai(lateAft)}`, otHours: 0, lateMinutes: lateAft };
     }
 
     const diffEnd = nowMin - endMin;
@@ -2118,10 +2221,13 @@
       const otHours = Math.floor(diffEnd / 30) * 0.5;
       return { statusText: `OT ${otHours} ชม.`, otHours, lateMinutes: 0 };
     }
+    if (type === 'ออก OT') {
+      return { statusText: `ยังไม่ถึงเวลา OT (นับหลัง ${minutesToHHMM(endMin + 30)} น.)`, otHours: 0, lateMinutes: 0 };
+    }
     if (diffEnd < 0) {
       return { statusText: `ออกก่อน ${formatDurationThai(Math.abs(diffEnd))}`, otHours: 0, lateMinutes: 0 };
     }
-    return { statusText: 'ปกติ', otHours: 0, lateMinutes: 0 };
+    return { statusText: 'ออกเย็นปกติ', otHours: 0, lateMinutes: 0 };
   }
 
   function buildDemoDailySummary(db, targetDate) {
@@ -2465,8 +2571,16 @@
       return { sent: false, reason: `ไม่ได้เปิดจากห้องแชต (${ctx.type})` };
     }
 
-    const isCheckIn = record.type === 'เข้างาน';
-    const headerColor = isCheckIn ? '#059669' : '#ea580c';
+    const colorMap = {
+      'เข้าเช้า': '#059669',
+      'เข้างาน': '#059669',
+      'ออกพัก': '#d97706',
+      'เข้าบ่าย': '#2563eb',
+      'ออกเย็น': '#ea580c',
+      'ออกงาน': '#ea580c',
+      'ออก OT': '#6d28d9'
+    };
+    const headerColor = colorMap[record.type] || '#059669';
     const timePart = (record.timestamp || '').split(' ')[1] || '';
     const datePart = (record.timestamp || '').split(' ')[0] || '';
     const statusText = record.timeStatus || '-';
