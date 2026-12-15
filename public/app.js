@@ -1361,13 +1361,23 @@
 
     el.myDashDaysList.innerHTML = me.days
       .map((day) => {
-        const statusCls = day.lateMinutes > 0 ? 'late' : 'ok';
+        const statusCls = day.lateMinutes > 0 || day.hasMorningAndEvening === false ? 'late' : 'ok';
         const otChip = day.otHours > 0 ? `<span class="time-status-tag ot">OT ${day.otHours} ชม.</span>` : '';
         const lateLine = day.lateMinutes > 0
           ? `<div class="day-late-line">⏰ สายรวม ${escapeHtml(formatDurationThai(day.lateMinutes))}</div>`
           : '';
-        const incomeParts = [`ค่าแรง ${formatMoney(day.dayBasePay || 0)} ฿`];
-        if ((day.dayOtPay || 0) > 0) incomeParts.push(`OT ${formatMoney(day.dayOtPay)} ฿`);
+        const missingList = (day.missingScans && day.missingScans.length) ? day.missingScans.join(', ') : '';
+        const incompleteLine = day.incompleteScan
+          ? (day.hasMorningAndEvening
+              ? `<div class="day-late-line" style="background:#fffbeb; border-color:#fde68a; color:#92400e;">⚠️ สแกนไม่ครบ ${day.normalScanCount}/4 รอบ (ขาด: ${escapeHtml(missingList)}) · คำนวณเงินให้แล้ว</div>`
+              : `<div class="day-late-line">🚫 สแกนไม่ครบเข้า-ออก (ขาด: ${escapeHtml(missingList)}) · ยังไม่คำนวณเงินวันนี้</div>`)
+          : '';
+        const incomeParts = day.hasMorningAndEvening === false
+          ? ['รอสแกนครบเข้าเช้าและออกเย็น']
+          : [`ค่าแรง ${formatMoney(day.dayBasePay || 0)} ฿`];
+        if (day.hasMorningAndEvening !== false && (day.dayOtPay || 0) > 0) {
+          incomeParts.push(`OT ${formatMoney(day.dayOtPay)} ฿`);
+        }
         const breakPart = (day.breakOutTime && day.breakOutTime !== '-') || (day.afternoonInTime && day.afternoonInTime !== '-')
           ? ` · พัก: ${escapeHtml(day.breakOutTime || '-')}-${escapeHtml(day.afternoonInTime || '-')}`
           : '';
@@ -1381,6 +1391,7 @@
               <span class="time-status-tag ${statusCls}">${escapeHtml(day.statusText)}</span>
             </div>
             ${lateLine}
+            ${incompleteLine}
             <div class="day-income-row">
               <span>${escapeHtml(incomeParts.join(' + '))}</span>
               <strong>${formatMoney(day.dayIncome || 0)} ฿</strong>
@@ -1489,10 +1500,16 @@
                     ? ` | พัก ${escapeHtml(day.breakOutTime || '-')}-${escapeHtml(day.afternoonInTime || '-')}`
                     : '';
                   const scanBadge = day.normalScanCount !== undefined ? ` (${day.normalScanCount}/4)` : '';
+                  const missingTxt = (day.incompleteScan && day.missingScans && day.missingScans.length)
+                    ? `<div style="font-size:10.5px; color:${day.hasMorningAndEvening ? '#b45309' : '#dc2626'}; margin-top:2px;">⚠️ สแกนไม่ครบ (ขาด: ${escapeHtml(day.missingScans.join(', '))})${day.hasMorningAndEvening ? '' : ' · ยังไม่คิดเงิน'}</div>`
+                    : '';
                   return `
-                    <div class="emp-day-line">
-                      <span><strong>${escapeHtml(day.date)}</strong>${scanBadge} · เช้า ${escapeHtml(day.checkInTime)}${breakStr} | ออก ${escapeHtml(day.checkOutTime)}</span>
-                      <span>${day.lateMinutes > 0 ? `<span style="color:#dc2626; font-weight:600;">สาย ${day.lateMinutes} น.</span>` : 'ตรงเวลา'}${day.otHours > 0 ? ` · <span style="color:#6d28d9; font-weight:600;">OT ${day.otHours} ชม.</span>` : ''} · <strong style="color:#065f46;">${formatMoney(day.dayIncome || 0)} ฿</strong></span>
+                    <div class="emp-day-line" style="flex-direction:column; align-items:stretch;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                        <span><strong>${escapeHtml(day.date)}</strong>${scanBadge} · เช้า ${escapeHtml(day.checkInTime)}${breakStr} | ออก ${escapeHtml(day.checkOutTime)}</span>
+                        <span>${day.lateMinutes > 0 ? `<span style="color:#dc2626; font-weight:600;">สาย ${day.lateMinutes} น.</span>` : (day.hasMorningAndEvening === false ? '<span style="color:#dc2626; font-weight:600;">ไม่ครบเข้า-ออก</span>' : 'ตรงเวลา')}${day.otHours > 0 ? ` · <span style="color:#6d28d9; font-weight:600;">OT ${day.otHours} ชม.</span>` : ''} · <strong style="color:#065f46;">${formatMoney(day.dayIncome || 0)} ฿</strong></span>
+                      </div>
+                      ${missingTxt}
                     </div>
                   `;
                 }
