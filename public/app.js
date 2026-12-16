@@ -1517,6 +1517,13 @@
               .join('')}</div>`
           : '<div class="emp-days-breakdown"><div class="emp-day-line">ยังไม่มีรายการลงเวลาในช่วงนี้</div></div>';
 
+        const bankRowHtml = emp.bankAccount
+          ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:6px 9px; font-size:11.5px; color:#1e40af;">
+               <span>🏦 ${escapeHtml(emp.bankName || 'บัญชีธนาคาร')}: <strong>${escapeHtml(emp.bankAccount)}</strong></span>
+               <button type="button" class="btn btn-outline btn-sm copy-bank-btn" data-acc="${escapeHtml(emp.bankAccount)}" style="padding:2px 8px; font-size:11px; border-color:#93c5fd; color:#1d4ed8;">คัดลอก</button>
+             </div>`
+          : `<div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:5px 9px; font-size:11px; color:#64748b;">🏦 ยังไม่ระบุเลขบัญชีธนาคาร</div>`;
+
         return `
           <div class="daily-emp-card">
             <div class="daily-emp-top">
@@ -1529,6 +1536,7 @@
               </div>
               ${lateBadge}
             </div>
+            ${bankRowHtml}
             <div class="daily-emp-metrics">
               <span class="metric-chip">มาทำงาน: ${emp.workDays} วัน</span>
               <span class="metric-chip ot">OT: ${emp.otHours} ชม. (${formatMoney(emp.otPay || 0)} ฿)</span>
@@ -1541,6 +1549,19 @@
         `;
       })
       .join('');
+
+    el.adminDailyList.querySelectorAll('.copy-bank-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const acc = btn.dataset.acc || '';
+        try {
+          await navigator.clipboard.writeText(acc);
+          btn.textContent = 'คัดลอกแล้ว ✓';
+          setTimeout(() => { btn.textContent = 'คัดลอก'; }, 1600);
+        } catch (_) {
+          showAlert('เลขบัญชีธนาคาร', acc, 'success');
+        }
+      });
+    });
   }
 
   function exportAdminDailyCsv() {
@@ -1551,12 +1572,12 @@
     }
 
     const headers = [
-      'ช่วงเวลา', 'ชื่อพนักงาน', 'แผนก', 'กะเวลา', 'วันทำงาน',
+      'ช่วงเวลา', 'ชื่อพนักงาน', 'แผนก', 'ธนาคาร', 'เลขบัญชี', 'กะเวลา', 'วันทำงาน',
       'สาย (ครั้ง)', 'สายรวม (นาที)', 'OT (ชม.)', 'อัตรา OT (บาท/ชม.)', 'ค่า OT (บาท)',
       'ประเภทค่าจ้าง', 'ฐานรายได้', 'เงินพิเศษ', 'รวมประมาณการ (บาท)'
     ];
     const rows = d.employees.map((e) => [
-      d.period, e.name, e.department, e.shiftSummary, e.workDays,
+      d.period, e.name, e.department, e.bankName || '', e.bankAccount || '', e.shiftSummary, e.workDays,
       e.lateDays, e.lateMinutes, e.otHours, e.otRate || 0, e.otPay || 0,
       e.payType === 'daily' ? 'แบบรายวัน' : 'แบบเงินเดือน', e.basePay || 0, e.extraPay || 0, e.estimatedPay || 0
     ]);
@@ -2519,6 +2540,10 @@
         empObj.baseEarned = Math.round(baseEarned * 100) / 100;
         empObj.extraEarned = extraEarned;
         empObj.estimatedPay = estimatedPay;
+        if (scope === 'all') {
+          empObj.bankName = u.bankName || '';
+          empObj.bankAccount = u.bankAccount || '';
+        }
 
         totalOtPay += otPay;
         totalEstimatedPay += estimatedPay;
