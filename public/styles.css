@@ -1348,33 +1348,102 @@ body {
   border-radius: 999px;
 }
 
-/* ==================== v2 2-Row Schedule Table ==================== */
+/* ==================== v2 2-Row Schedule Table (Sticky Columns + Floating Scroll) ==================== */
+.sched-floating-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 8px 4px;
+  margin-bottom: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.sched-nav-btns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.sched-top-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 14px;
+}
+
 .table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
 
+.table-scroll-sticky {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
 .sched-table {
   width: 100%;
-  min-width: 560px;
-  border-collapse: collapse;
+  min-width: 660px;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 11px;
 }
 
 .sched-table th {
   background: #0f172a;
   color: #ffffff;
-  padding: 6px 5px;
-  border: 1px solid #334155;
+  padding: 6px 6px;
+  border-right: 1px solid #334155;
+  border-bottom: 1px solid #334155;
   text-align: center;
   font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+.sched-table thead tr:nth-child(2) th {
+  top: 28px;
+  z-index: 4;
 }
 
 .sched-table td {
-  border: 1px solid #cbd5e1;
-  padding: 5px 4px;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 5px 5px;
   text-align: center;
   white-space: nowrap;
+}
+
+/* ตรึงคอลัมน์ วันที่ (ซ้ายสุด 0px) และ รายการ (ถัดมา 66px) */
+.sched-sticky-col1 {
+  position: sticky !important;
+  left: 0;
+  min-width: 66px;
+  width: 66px;
+  z-index: 3;
+}
+
+.sched-sticky-col2 {
+  position: sticky !important;
+  left: 66px;
+  min-width: 68px;
+  width: 68px;
+  z-index: 3;
+  box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.14);
+}
+
+.sched-table thead th.sched-sticky-col1,
+.sched-table thead th.sched-sticky-col2 {
+  z-index: 6;
+  background: #0f172a;
 }
 
 .sched-row-plan td {
@@ -1392,6 +1461,65 @@ body {
   background: #ecfdf5 !important;
   color: #065f46 !important;
   font-weight: 700;
+}
+
+/* Bulk OT Multi-Row Form & Batch Approval Bar */
+.ot-rows-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ot-row-item {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ot-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4c1d95;
+}
+
+.batch-approve-bar {
+  background: #f5f3ff;
+  border: 1.5px solid #c4b5fd;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.batch-approve-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4c1d95;
+}
+
+.ot-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ot-check-label input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #059669;
+  cursor: pointer;
 }
 
 .approval-card {

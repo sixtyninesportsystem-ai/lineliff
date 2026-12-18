@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261218v2" />
+  <link rel="stylesheet" href="styles.css?v=20261218v3" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -269,7 +269,19 @@
               <button id="saveScheduleBtn" class="btn btn-primary btn-sm btn-block" type="button">บันทึกตารางเวลานี้</button>
             </div>
 
-            <div id="scheduleTableWrap" class="table-scroll">
+            <!-- แถบเลื่อนซ้าย-ขวาแบบลอย (ติดขอบบนขณะเลื่อนดูตาราง) -->
+            <div id="schedFloatingNav" class="sched-floating-nav hidden">
+              <div class="sched-nav-btns">
+                <button type="button" id="schedScrollLeftBtn" class="btn btn-outline btn-sm">◀ เลื่อนซ้าย</button>
+                <span style="font-size: 11px; color: #64748b;">ตรึง วันที่ &amp; รายการ แล้ว</span>
+                <button type="button" id="schedScrollRightBtn" class="btn btn-outline btn-sm">เลื่อนขวา ▶</button>
+              </div>
+              <div id="schedTopScroll" class="sched-top-scroll">
+                <div id="schedTopScrollInner" style="height: 1px;"></div>
+              </div>
+            </div>
+
+            <div id="scheduleTableWrap" class="table-scroll table-scroll-sticky">
               <div class="empty-state">เลือกพนักงานเพื่อดูตารางเวลา</div>
             </div>
           </div>
@@ -415,28 +427,14 @@
 
           <form id="otForm" class="shift-box" style="margin-bottom: 12px;">
             <input type="hidden" id="otEditId" value="" />
-            <div class="shift-box-label" id="otFormTitle">สร้างรายการเปิด OT (ป้องกันเวลาทับซ้อน)</div>
-            <div class="filter-row" style="margin-bottom: 4px;">
-              <div>
-                <label class="form-label">ชื่อพนักงาน *</label>
-                <select id="otUserSelect" class="form-select" required></select>
-              </div>
-              <div>
-                <label class="form-label">วันที่ *</label>
-                <input id="otDateInput" class="form-input" type="date" required />
-              </div>
+            <div class="card-title" style="margin-bottom: 6px;">
+              <span class="shift-box-label" id="otFormTitle">เปิด OT หลายคนพร้อมกัน (กดบันทึกรอบเดียว)</span>
+              <button type="button" id="addOtRowBtn" class="btn btn-outline btn-sm">+ เพิ่มพนักงาน</button>
             </div>
-            <div class="shift-time-grid">
-              <div class="shift-time-field"><label>เวลาเข้า OT *</label><input id="otStartInput" type="time" value="17:00" required /></div>
-              <div class="shift-time-field"><label>เวลาออก OT *</label><input id="otEndInput" type="time" value="19:00" required /></div>
-            </div>
-            <div class="form-group" style="margin-bottom: 4px;">
-              <label class="form-label">หมายเหตุ</label>
-              <input id="otNoteInput" class="form-input" type="text" placeholder="เช่น งานเร่งไม่พักกลางวัน / อยู่ช่วยแพ็ค" />
-            </div>
-            <div class="modal-actions">
-              <button id="otCancelBtn" class="btn btn-secondary btn-sm" type="button">ยกเลิก</button>
-              <button id="otSaveBtn" class="btn btn-primary btn-sm" type="submit">บันทึก</button>
+            <div id="otRowsContainer" class="ot-rows-container"></div>
+            <div class="modal-actions" style="margin-top: 6px;">
+              <button id="otCancelBtn" class="btn btn-secondary btn-sm" type="button">ล้าง / ยกเลิก</button>
+              <button id="otSaveBtn" class="btn btn-primary btn-sm" type="submit">บันทึกทั้งหมด</button>
             </div>
           </form>
 
@@ -592,7 +590,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261218v2c"></script>
-  <script src="app.js?v=20261218v2c"></script>
+  <script src="config.js?v=20261218v3"></script>
+  <script src="app.js?v=20261218v3"></script>
 </body>
 </html>

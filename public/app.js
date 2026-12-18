@@ -96,6 +96,8 @@
     superScheduleEditor: $('superScheduleEditor'), editSchedDate: $('editSchedDate'),
     editR1In: $('editR1In'), editR1Out: $('editR1Out'), editR2In: $('editR2In'), editR2Out: $('editR2Out'),
     saveScheduleBtn: $('saveScheduleBtn'), scheduleTableWrap: $('scheduleTableWrap'),
+    schedFloatingNav: $('schedFloatingNav'), schedTopScroll: $('schedTopScroll'), schedTopScrollInner: $('schedTopScrollInner'),
+    schedScrollLeftBtn: $('schedScrollLeftBtn'), schedScrollRightBtn: $('schedScrollRightBtn'),
     reloadUsersBtn: $('reloadUsersBtn'), usersList: $('usersList'),
     settingsForm: $('settingsForm'), setLocationName: $('setLocationName'), setLat: $('setLat'),
     setLng: $('setLng'), setRadius: $('setRadius'), useCurrentGpsBtn: $('useCurrentGpsBtn'), saveSettingsBtn: $('saveSettingsBtn'),
@@ -110,9 +112,8 @@
 
     otModeNormalBtn: $('otModeNormalBtn'), otModeRetroBtn: $('otModeRetroBtn'),
     otForm: $('otForm'), otEditId: $('otEditId'), otFormTitle: $('otFormTitle'),
-    otUserSelect: $('otUserSelect'), otDateInput: $('otDateInput'), otStartInput: $('otStartInput'),
-    otEndInput: $('otEndInput'), otNoteInput: $('otNoteInput'), otCancelBtn: $('otCancelBtn'),
-    otSaveBtn: $('otSaveBtn'), otStatusFilter: $('otStatusFilter'), otList: $('otList'),
+    addOtRowBtn: $('addOtRowBtn'), otRowsContainer: $('otRowsContainer'),
+    otCancelBtn: $('otCancelBtn'), otSaveBtn: $('otSaveBtn'), otStatusFilter: $('otStatusFilter'), otList: $('otList'),
 
     reloadApprovalsBtn: $('reloadApprovalsBtn'), approvalsList: $('approvalsList'),
 
@@ -160,7 +161,6 @@
     el.editSchedDate.value = today;
     el.filterDate.value = today;
     el.retroDateInput.value = today;
-    el.otDateInput.value = today;
     el.adminDailyDate.value = today;
     el.adminDailyMonth.value = month;
     el.payoutFilterDate.value = '';
@@ -490,7 +490,12 @@
   function populateEmployeeDropdowns() {
     const approved = state.users.filter((u) => u.status === 'approved');
     const opts = approved.map((u) => `<option value="${escapeHtml(u.userId)}">${escapeHtml(u.name)} (${escapeHtml(getRoleLabel(u.role))})</option>`).join('');
-    [el.schedUserSelect, el.retroUserSelect, el.otUserSelect].forEach((sel) => {
+    [el.schedUserSelect, el.retroUserSelect].forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = opts || '<option value="">ไม่มีพนักงาน</option>';
+      if (prev) sel.value = prev;
+    });
+    el.otRowsContainer.querySelectorAll('.ot-row-user').forEach((sel) => {
       const prev = sel.value;
       sel.innerHTML = opts || '<option value="">ไม่มีพนักงาน</option>';
       if (prev) sel.value = prev;
@@ -526,15 +531,15 @@
     const tbody = rows
       .map((r) => `
         <tr class="sched-row-plan" data-date="${escapeHtml(r.date)}" data-r1in="${escapeHtml(r.plan.r1In)}" data-r1out="${escapeHtml(r.plan.r1Out)}" data-r2in="${escapeHtml(r.plan.r2In)}" data-r2out="${escapeHtml(r.plan.r2Out)}">
-          <td rowspan="2" class="sched-date-cell">${escapeHtml(r.date.slice(5))}${canEdit ? '<br/><button type="button" class="btn btn-outline btn-sm pick-sched-btn" style="padding:1px 5px; font-size:10px; margin-top:2px;">แก้</button>' : ''}</td>
-          <td>กำหนดเวลา</td>
+          <td rowspan="2" class="sched-date-cell sched-sticky-col1">${escapeHtml(r.date.slice(5))}${canEdit ? '<br/><button type="button" class="btn btn-outline btn-sm pick-sched-btn" style="padding:1px 5px; font-size:10px; margin-top:2px;">แก้</button>' : ''}</td>
+          <td class="sched-sticky-col2">กำหนดเวลา</td>
           <td>${escapeHtml(r.plan.r1In)}</td><td>${escapeHtml(r.plan.r1Out)}</td>
           <td>${escapeHtml(r.plan.r2In)}</td><td>${escapeHtml(r.plan.r2Out)}</td>
           <td>${escapeHtml(r.plan.ot1In || '-')}</td><td>${escapeHtml(r.plan.ot1Out || '-')}</td><td>${escapeHtml(r.plan.ot1Note || '-')}</td>
           <td>${escapeHtml(r.plan.ot2In || '-')}</td><td>${escapeHtml(r.plan.ot2Out || '-')}</td><td>${escapeHtml(r.plan.ot2Note || '-')}</td>
         </tr>
         <tr class="sched-row-actual">
-          <td>บันทึกจริง</td>
+          <td class="sched-sticky-col2">บันทึกจริง</td>
           <td>${escapeHtml(r.actual.r1In || '-')}</td><td>${escapeHtml(r.actual.r1Out || '-')}</td>
           <td>${escapeHtml(r.actual.r2In || '-')}</td><td>${escapeHtml(r.actual.r2Out || '-')}</td>
           <td>${escapeHtml(r.actual.ot1In || '-')}</td><td>${escapeHtml(r.actual.ot1Out || '-')}</td><td>-</td>
@@ -547,8 +552,8 @@
       <table class="sched-table">
         <thead>
           <tr>
-            <th rowspan="2">วันที่</th>
-            <th rowspan="2">รายการ</th>
+            <th rowspan="2" class="sched-sticky-col1">วันที่</th>
+            <th rowspan="2" class="sched-sticky-col2">รายการ</th>
             <th colspan="2">รอบ-1</th>
             <th colspan="2">รอบ-2</th>
             <th colspan="3">OT-1</th>
@@ -564,6 +569,13 @@
         <tbody>${tbody}</tbody>
       </table>
     `;
+
+    // แสดงแถบเลื่อนซ้าย-ขวาแบบลอยและซิงค์ความกว้างให้ตรงกับตาราง
+    el.schedFloatingNav.classList.remove('hidden');
+    const tbl = el.scheduleTableWrap.querySelector('table');
+    if (tbl) {
+      el.schedTopScrollInner.style.width = tbl.scrollWidth + 'px';
+    }
 
     el.scheduleTableWrap.querySelectorAll('.pick-sched-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -784,10 +796,86 @@
   }
 
   // ==========================================================================
-  // HR & Super: 4. เปิด OT & เปิด OT ย้อนหลัง
+  // HR & Super: 4. เปิด OT & เปิด OT ย้อนหลัง (เพิ่มได้ทีละหลายคน กดบันทึกรอบเดียว)
   // ==========================================================================
+  function getApprovedEmployeeOptionsHtml(selectedUid) {
+    const approved = state.users.filter((u) => u.status === 'approved');
+    if (!approved.length) return '<option value="">ไม่มีพนักงาน</option>';
+    return approved
+      .map((u) => `<option value="${escapeHtml(u.userId)}" ${u.userId === selectedUid ? 'selected' : ''}>${escapeHtml(u.name)} (${escapeHtml(getRoleLabel(u.role))})</option>`)
+      .join('');
+  }
+
+  function addOtRow(prefill) {
+    const rows = el.otRowsContainer.querySelectorAll('.ot-row-item');
+    const lastRow = rows.length ? rows[rows.length - 1] : null;
+    const today = getLocalDateIso(new Date());
+    const dateVal = (prefill && prefill.date) || (lastRow ? lastRow.querySelector('.ot-row-date').value : today);
+    const startVal = (prefill && prefill.startTime) || (lastRow ? lastRow.querySelector('.ot-row-start').value : '17:00');
+    const endVal = (prefill && prefill.endTime) || (lastRow ? lastRow.querySelector('.ot-row-end').value : '19:00');
+    const noteVal = (prefill && prefill.note) || '';
+    const uidVal = (prefill && prefill.userId) || '';
+
+    const div = document.createElement('div');
+    div.className = 'ot-row-item';
+    div.innerHTML = `
+      <div class="ot-row-head">
+        <span class="ot-row-idx">รายการที่ ${rows.length + 1}</span>
+        <button type="button" class="btn btn-outline btn-sm remove-ot-row-btn" style="padding:2px 7px; font-size:11px; color:#dc2626; border-color:#fecaca;">ลบ</button>
+      </div>
+      <div class="filter-row" style="margin-bottom:0;">
+        <div>
+          <label class="form-label" style="font-size:11px;">ชื่อพนักงาน *</label>
+          <select class="form-select ot-row-user" style="padding:6px 8px; font-size:12px;" required>${getApprovedEmployeeOptionsHtml(uidVal)}</select>
+        </div>
+        <div>
+          <label class="form-label" style="font-size:11px;">วันที่ *</label>
+          <input class="form-input ot-row-date" type="date" style="padding:6px 8px; font-size:12px;" value="${escapeHtml(dateVal)}" required />
+        </div>
+      </div>
+      <div class="shift-time-grid">
+        <div class="shift-time-field"><label>เวลาเข้า OT *</label><input type="time" class="ot-row-start" value="${escapeHtml(startVal)}" required /></div>
+        <div class="shift-time-field"><label>เวลาออก OT *</label><input type="time" class="ot-row-end" value="${escapeHtml(endVal)}" required /></div>
+      </div>
+      <div>
+        <input class="form-input ot-row-note" type="text" style="padding:6px 8px; font-size:12px;" value="${escapeHtml(noteVal)}" placeholder="หมายเหตุ เช่น ไม่พักกลางวัน / อยู่ช่วยแพ็ค" />
+      </div>
+    `;
+
+    div.querySelector('.remove-ot-row-btn').addEventListener('click', () => {
+      if (el.otRowsContainer.querySelectorAll('.ot-row-item').length <= 1) return;
+      div.remove();
+      renumberOtRows();
+    });
+
+    el.otRowsContainer.appendChild(div);
+    renumberOtRows();
+  }
+
+  function renumberOtRows() {
+    const items = el.otRowsContainer.querySelectorAll('.ot-row-item');
+    items.forEach((row, idx) => {
+      row.querySelector('.ot-row-idx').textContent = `รายการที่ ${idx + 1}`;
+      row.querySelector('.remove-ot-row-btn').classList.toggle('hidden', items.length <= 1);
+    });
+  }
+
+  function resetOtRows(prefill) {
+    el.otEditId.value = '';
+    el.otRowsContainer.innerHTML = '';
+    el.addOtRowBtn.classList.remove('hidden');
+    el.otFormTitle.textContent = state.otMode === 'ปกติ'
+      ? 'เปิด OT หลายคนพร้อมกัน (กดบันทึกรอบเดียว)'
+      : 'เปิด OT ย้อนหลังหลายคนพร้อมกัน (กดบันทึกรอบเดียว)';
+    el.otSaveBtn.textContent = 'บันทึกทั้งหมด';
+    addOtRow(prefill);
+  }
+
   async function loadOtRequests() {
     await ensureUsersDropdownsLoaded();
+    if (!el.otRowsContainer.querySelectorAll('.ot-row-item').length) {
+      resetOtRows();
+    }
     el.otList.innerHTML = '<div class="empty-state">กำลังโหลดรายการ OT...</div>';
     const res = await apiCall({
       action: 'getOtRequests',
@@ -820,19 +908,18 @@
       btn.addEventListener('click', () => {
         const it = JSON.parse(btn.dataset.ot);
         el.otEditId.value = it.otId;
-        el.otUserSelect.value = it.userId;
-        el.otDateInput.value = it.date;
-        el.otStartInput.value = it.startTime;
-        el.otEndInput.value = it.endTime;
-        el.otNoteInput.value = it.note || '';
+        el.otRowsContainer.innerHTML = '';
+        el.addOtRowBtn.classList.add('hidden');
+        addOtRow({ userId: it.userId, date: it.date, startTime: it.startTime, endTime: it.endTime, note: it.note || '' });
         el.otFormTitle.textContent = `✏️ กำลังแก้ไขคำขอ ${it.otSlot} (${it.name})`;
+        el.otSaveBtn.textContent = 'บันทึกการแก้ไข';
         el.otForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
   }
 
   // ==========================================================================
-  // Super-Only: 5. ศูนย์รวมรายการรออนุมัติ
+  // Super-Only: 5. ศูนย์รวมรายการรออนุมัติ (อนุมัติ OT หลายคนพร้อมกันในรอบเดียวได้!)
   // ==========================================================================
   async function loadPendingApprovals() {
     if (state.user.role !== 'Super') return;
@@ -855,11 +942,33 @@
 
     const parts = [];
 
+    // แถบอนุมัติ OT หลายรายการพร้อมกันในรอบเดียว
+    if (ots.length > 0) {
+      parts.push(`
+        <div class="batch-approve-bar">
+          <div class="batch-approve-top">
+            <label class="ot-check-label">
+              <input type="checkbox" id="selectAllOtChk" checked />
+              <span>เลือก OT ทั้งหมด (${ots.length} รายการ)</span>
+            </label>
+            <span id="selectedOtCountText" style="font-size:11px;">เลือกอยู่ ${ots.length}</span>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="batchRejectOtBtn" class="btn btn-danger btn-sm">ไม่อนุมัติที่เลือก</button>
+            <button type="button" id="batchApproveOtBtn" class="btn btn-primary btn-sm">✓ อนุมัติ OT ที่เลือกทั้งหมด</button>
+          </div>
+        </div>
+      `);
+    }
+
     ots.forEach((it) => {
       parts.push(`
         <div class="approval-card">
           <div class="user-row-top">
-            <div class="log-main">⚡ เปิด ${escapeHtml(it.otSlot)} (${escapeHtml(it.category)}) · ${escapeHtml(it.name)}</div>
+            <label class="ot-check-label">
+              <input type="checkbox" class="ot-select-chk" value="${escapeHtml(it.otId)}" checked />
+              <span class="log-main">⚡ เปิด ${escapeHtml(it.otSlot)} (${escapeHtml(it.category)}) · ${escapeHtml(it.name)}</span>
+            </label>
             <span class="status-pill pending">รออนุมัติ</span>
           </div>
           <div class="approval-meta">
@@ -907,6 +1016,40 @@
     });
 
     el.approvalsList.innerHTML = parts.join('');
+
+    // Wire up Select All & Batch Approve/Reject OT
+    const selectAllChk = $('selectAllOtChk');
+    const selectedText = $('selectedOtCountText');
+    const getSelectedOtIds = () => Array.from(el.approvalsList.querySelectorAll('.ot-select-chk:checked')).map((c) => c.value);
+    const updateSelectedCount = () => {
+      const chks = el.approvalsList.querySelectorAll('.ot-select-chk');
+      const checkedCount = getSelectedOtIds().length;
+      if (selectedText) selectedText.textContent = `เลือกอยู่ ${checkedCount}`;
+      if (selectAllChk) selectAllChk.checked = chks.length > 0 && checkedCount === chks.length;
+    };
+
+    if (selectAllChk) {
+      selectAllChk.addEventListener('change', () => {
+        el.approvalsList.querySelectorAll('.ot-select-chk').forEach((c) => { c.checked = selectAllChk.checked; });
+        updateSelectedCount();
+      });
+    }
+    el.approvalsList.querySelectorAll('.ot-select-chk').forEach((c) => c.addEventListener('change', updateSelectedCount));
+
+    const runBatchOtDecision = async (decision, btn) => {
+      const ids = getSelectedOtIds();
+      if (!ids.length) { showAlert('ยังไม่ได้เลือกรายการ', 'กรุณาติ๊กเลือกรายการ OT อย่างน้อย 1 รายการ', 'danger'); return; }
+      btn.disabled = true;
+      const r = await apiCall({ action: 'decideOtRequestsBatch', userId: state.user.userId, otIds: JSON.stringify(ids), decision });
+      btn.disabled = false;
+      showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
+      await loadPendingApprovals();
+    };
+
+    const batchApproveBtn = $('batchApproveOtBtn');
+    const batchRejectBtn = $('batchRejectOtBtn');
+    if (batchApproveBtn) batchApproveBtn.addEventListener('click', () => runBatchOtDecision('approve', batchApproveBtn));
+    if (batchRejectBtn) batchRejectBtn.addEventListener('click', () => runBatchOtDecision('reject', batchRejectBtn));
 
     el.approvalsList.querySelectorAll('.decide-ot-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -1195,6 +1338,27 @@
 
     el.loadScheduleBtn.addEventListener('click', loadScheduleTable);
     el.schedUserSelect.addEventListener('change', loadScheduleTable);
+
+    // ซิงค์แถบเลื่อนซ้าย-ขวาแบบลอยกับตารางเวลา
+    let syncingScroll = false;
+    el.schedTopScroll.addEventListener('scroll', () => {
+      if (syncingScroll) return;
+      syncingScroll = true;
+      el.scheduleTableWrap.scrollLeft = el.schedTopScroll.scrollLeft;
+      syncingScroll = false;
+    });
+    el.scheduleTableWrap.addEventListener('scroll', () => {
+      if (syncingScroll) return;
+      syncingScroll = true;
+      el.schedTopScroll.scrollLeft = el.scheduleTableWrap.scrollLeft;
+      syncingScroll = false;
+    });
+    el.schedScrollLeftBtn.addEventListener('click', () => {
+      el.scheduleTableWrap.scrollBy({ left: -160, behavior: 'smooth' });
+    });
+    el.schedScrollRightBtn.addEventListener('click', () => {
+      el.scheduleTableWrap.scrollBy({ left: 160, behavior: 'smooth' });
+    });
     el.saveScheduleBtn.addEventListener('click', async () => {
       el.saveScheduleBtn.disabled = true;
       const r = await apiCall({
@@ -1257,40 +1421,62 @@
       if (r.ok) { el.retroNoteInput.value = ''; loadRetroRequests(); }
     });
 
-    // OT Form (เปิด OT / เปิด OT ย้อนหลัง)
+    // OT Form (เปิด OT / เปิด OT ย้อนหลัง — รองรับเพิ่มหลายคนพร้อมกัน กดบันทึกรอบเดียว)
     const setOtMode = (m) => {
       state.otMode = m;
       el.otModeNormalBtn.classList.toggle('active', m === 'ปกติ');
       el.otModeRetroBtn.classList.toggle('active', m === 'ย้อนหลัง');
-      el.otEditId.value = '';
-      el.otFormTitle.textContent = m === 'ปกติ' ? 'สร้างรายการเปิด OT (ป้องกันเวลาทับซ้อน)' : 'สร้างรายการเปิด OT ย้อนหลัง (ป้องกันเวลาทับซ้อน)';
+      resetOtRows();
       loadOtRequests();
     };
     el.otModeNormalBtn.addEventListener('click', () => setOtMode('ปกติ'));
     el.otModeRetroBtn.addEventListener('click', () => setOtMode('ย้อนหลัง'));
     el.otStatusFilter.addEventListener('change', loadOtRequests);
-    el.otCancelBtn.addEventListener('click', () => {
-      el.otEditId.value = '';
-      el.otNoteInput.value = '';
-      el.otFormTitle.textContent = state.otMode === 'ปกติ' ? 'สร้างรายการเปิด OT (ป้องกันเวลาทับซ้อน)' : 'สร้างรายการเปิด OT ย้อนหลัง (ป้องกันเวลาทับซ้อน)';
-    });
+    el.addOtRowBtn.addEventListener('click', () => addOtRow());
+    el.otCancelBtn.addEventListener('click', () => resetOtRows());
+
     el.otForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const rowNodes = Array.from(el.otRowsContainer.querySelectorAll('.ot-row-item'));
+      if (!rowNodes.length) return;
+
+      const items = rowNodes.map((node) => ({
+        targetUserId: node.querySelector('.ot-row-user').value,
+        date: node.querySelector('.ot-row-date').value,
+        startTime: node.querySelector('.ot-row-start').value,
+        endTime: node.querySelector('.ot-row-end').value,
+        note: node.querySelector('.ot-row-note').value.trim()
+      }));
+
       el.otSaveBtn.disabled = true;
-      const r = await apiCall({
-        action: 'saveOtRequest',
-        userId: state.user.userId,
-        otId: el.otEditId.value,
-        category: state.otMode,
-        targetUserId: el.otUserSelect.value,
-        date: el.otDateInput.value,
-        startTime: el.otStartInput.value,
-        endTime: el.otEndInput.value,
-        note: el.otNoteInput.value.trim()
-      });
+      let r;
+      if (el.otEditId.value) {
+        const single = items[0];
+        r = await apiCall({
+          action: 'saveOtRequest',
+          userId: state.user.userId,
+          otId: el.otEditId.value,
+          category: state.otMode,
+          targetUserId: single.targetUserId,
+          date: single.date,
+          startTime: single.startTime,
+          endTime: single.endTime,
+          note: single.note
+        });
+      } else {
+        r = await apiCall({
+          action: 'saveOtRequestsBatch',
+          userId: state.user.userId,
+          category: state.otMode,
+          items: JSON.stringify(items)
+        });
+      }
       el.otSaveBtn.disabled = false;
       showAlert(r.ok ? 'บันทึกสำเร็จ' : 'เวลาทับซ้อน / ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
-      if (r.ok) { el.otEditId.value = ''; el.otNoteInput.value = ''; loadOtRequests(); }
+      if (r.ok) {
+        resetOtRows();
+        loadOtRequests();
+      }
     });
 
     // Approvals
@@ -1508,10 +1694,35 @@
         saveDemoDb(db);
         return { ok: true, message: 'บันทึกคำขอ OT เรียบร้อยแล้ว' };
       }
+      case 'saveOtRequestsBatch': {
+        const list = JSON.parse(p.items || '[]');
+        list.forEach((it, idx) => {
+          const t = db.users.find((u) => u.userId === it.targetUserId);
+          if (!t) return;
+          db.otRequests.unshift({
+            otId: 'OT' + (Date.now() + idx).toString().slice(-6),
+            category: p.category, userId: t.userId, name: t.name, date: it.date,
+            otSlot: 'OT-' + (idx + 1), startTime: it.startTime, endTime: it.endTime, note: it.note,
+            status: me.role === 'Super' ? 'อนุมัติแล้ว' : 'รออนุมัติ',
+            hrName: me.name, superName: me.role === 'Super' ? me.name : ''
+          });
+        });
+        saveDemoDb(db);
+        return { ok: true, message: `บันทึกคำขอเปิด OT ทั้งหมด ${list.length} รายการเรียบร้อยแล้ว` };
+      }
       case 'decideOtRequest': {
         const o = db.otRequests.find((x) => x.otId === p.otId);
         if (o) { o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; o.superName = me.name; saveDemoDb(db); }
         return { ok: true, message: 'อัปเดตสถานะแล้ว' };
+      }
+      case 'decideOtRequestsBatch': {
+        const ids = JSON.parse(p.otIds || '[]');
+        let c = 0;
+        db.otRequests.forEach((o) => {
+          if (ids.includes(o.otId)) { o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; o.superName = me.name; c++; }
+        });
+        saveDemoDb(db);
+        return { ok: true, message: `${p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'} คำขอ OT ทั้งหมด ${c} รายการ` };
       }
       case 'getRetroOptions': {
         const ots = db.otRequests.filter((o) => o.userId === p.targetUserId && o.date === p.date && o.status === 'อนุมัติแล้ว');
