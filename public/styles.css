@@ -1223,6 +1223,193 @@ body {
   border-color: #93c5fd;
 }
 
+/* ==================== v2 Sequential Scan Buttons ==================== */
+.seq-btn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seq-btn {
+  width: 100%;
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: transform 0.1s ease;
+}
+
+.seq-btn.state-active {
+  background: linear-gradient(135deg, #06c755 0%, #059669 100%);
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(6, 199, 85, 0.28);
+}
+
+.seq-btn.state-active:active {
+  transform: scale(0.98);
+}
+
+.seq-btn.state-active.is-ot {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+  box-shadow: 0 8px 20px rgba(109, 40, 217, 0.26);
+}
+
+.seq-btn.state-done {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1.5px solid #a7f3d0;
+  cursor: not-allowed;
+}
+
+.seq-btn.state-locked {
+  background: #f1f5f9;
+  color: #94a3b8;
+  border: 1.5px solid #e2e8f0;
+  cursor: not-allowed;
+}
+
+.seq-btn-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.seq-btn-sub {
+  font-size: 12px;
+  opacity: 0.9;
+  margin-top: 2px;
+}
+
+.seq-btn-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.seq-btn.state-active .seq-btn-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.seq-btn.state-done .seq-btn-badge {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.seq-btn.state-locked .seq-btn-badge {
+  background: #e2e8f0;
+  color: #64748b;
+}
+
+/* ==================== v2 HR & Super Menu Hub ==================== */
+.manage-menu-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.manage-menu-btn {
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.manage-menu-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.badge-count {
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* ==================== v2 2-Row Schedule Table ==================== */
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sched-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.sched-table th {
+  background: #0f172a;
+  color: #ffffff;
+  padding: 6px 5px;
+  border: 1px solid #334155;
+  text-align: center;
+  font-weight: 600;
+}
+
+.sched-table td {
+  border: 1px solid #cbd5e1;
+  padding: 5px 4px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sched-row-plan td {
+  background: #f8fafc;
+  color: #334155;
+}
+
+.sched-row-actual td {
+  background: #ffffff;
+  color: #047857;
+  font-weight: 600;
+}
+
+.sched-date-cell {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  font-weight: 700;
+}
+
+.approval-card {
+  background: var(--surface-muted);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.approval-meta {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
 .subtab-btn.active {
   background: #0f172a;
   color: #ffffff;
