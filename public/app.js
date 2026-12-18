@@ -189,11 +189,11 @@
   async function initDemoSession() {
     showView('loading', 'กำลังเปิดโหมดทดสอบ v2...');
     const map = {
-      user: { userId: 'U_DEMO_USER', displayName: 'กวาง', pictureUrl: createAvatarSvg('ก', '#059669') },
-      hr: { userId: 'U_DEMO_HR', displayName: 'มิ้นท์', pictureUrl: createAvatarSvg('ม', '#2563eb') },
-      super: { userId: 'U_DEMO_SUPER', displayName: 'ต้น', pictureUrl: createAvatarSvg('ต', '#7c3aed') },
+      user: { userId: 'U_DEMO_USER', displayName: 'นิว', pictureUrl: createAvatarSvg('น', '#059669') },
+      hr: { userId: 'U_DEMO_HR', displayName: 'นนท์', pictureUrl: createAvatarSvg('น', '#2563eb') },
+      super: { userId: 'U_DEMO_SUPER', displayName: 'พร้อม', pictureUrl: createAvatarSvg('พ', '#7c3aed') },
       pending: { userId: 'U_DEMO_PENDING', displayName: 'บอย', pictureUrl: createAvatarSvg('บ', '#d97706') },
-      unregistered: { userId: 'U_DEMO_NEW_' + Date.now().toString().slice(-4), displayName: 'นนท์', pictureUrl: createAvatarSvg('น', '#0f766e') }
+      unregistered: { userId: 'U_DEMO_NEW_' + Date.now().toString().slice(-4), displayName: 'พนักงานใหม่', pictureUrl: createAvatarSvg('ใ', '#0f766e') }
     };
     state.lineProfile = map[state.demoRole] || map.user;
     await loadUserAndAppState();
@@ -1418,21 +1418,21 @@
   // ==========================================================================
   // Demo Mode Mock Backend (v2)
   // ==========================================================================
-  const DEMO_KEY = 'puka_v2_demo_db';
+  const DEMO_KEY = 'puka_v2_demo_db_2';
   function getDemoDb() {
     try { const raw = localStorage.getItem(DEMO_KEY); if (raw) return JSON.parse(raw); } catch (_) {}
     const today = getLocalDateIso(new Date());
     const init = {
       settings: Object.assign({}, state.settings),
       users: [
-        { userId: 'U_DEMO_USER', name: 'กวาง', role: 'User', status: 'approved', department: 'ฝ่ายผลิต', pictureUrl: createAvatarSvg('ก', '#059669'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'daily', basePay: 400, extraPay: 500, otRate: 75, bankName: 'ธนาคารกสิกรไทย (KBank)', bankAccount: '0123456789' },
-        { userId: 'U_DEMO_HR', name: 'มิ้นท์', role: 'HR', status: 'approved', department: 'บุคคล (HR)', pictureUrl: createAvatarSvg('ม', '#2563eb'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'monthly', basePay: 18000, extraPay: 1500, otRate: 112.5, bankName: '', bankAccount: '' },
-        { userId: 'U_DEMO_SUPER', name: 'ต้น', role: 'Super', status: 'approved', department: 'ผู้บริหาร', pictureUrl: createAvatarSvg('ต', '#7c3aed'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'monthly', basePay: 25000, extraPay: 2000, otRate: 150, bankName: '', bankAccount: '' },
+        { userId: 'U_DEMO_USER', name: 'นิว', role: 'User', status: 'approved', department: 'ฝ่ายผลิต', pictureUrl: createAvatarSvg('น', '#059669'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'daily', basePay: 400, extraPay: 500, otRate: 75, bankName: 'ธนาคารกสิกรไทย (KBank)', bankAccount: '0123456789' },
+        { userId: 'U_DEMO_HR', name: 'นนท์', role: 'HR', status: 'approved', department: 'บุคคล (HR)', pictureUrl: createAvatarSvg('น', '#2563eb'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'monthly', basePay: 18000, extraPay: 1500, otRate: 112.5, bankName: '', bankAccount: '' },
+        { userId: 'U_DEMO_SUPER', name: 'พร้อม', role: 'Super', status: 'approved', department: 'ผู้บริหาร', pictureUrl: createAvatarSvg('พ', '#7c3aed'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'monthly', basePay: 25000, extraPay: 2000, otRate: 150, bankName: '', bankAccount: '' },
         { userId: 'U_DEMO_PENDING', name: 'บอย', role: 'User', status: 'pending', department: 'คลังสินค้า', pictureUrl: createAvatarSvg('บ', '#d97706'), createdAt: today + ' 07:45:00', ...DEFAULT_SHIFT, payType: 'daily', basePay: 400, extraPay: 0, otRate: 75, bankName: '', bankAccount: '' }
       ],
       schedules: {},
       otRequests: [
-        { otId: 'OT1001', category: 'ปกติ', userId: 'U_DEMO_USER', name: 'กวาง', date: today, otSlot: 'OT-1', startTime: '17:00', endTime: '19:00', note: 'อยู่ช่วยแผนกรีดแพ็ค', status: 'รออนุมัติ', hrName: 'มิ้นท์', superName: '', createdAt: today + ' 08:00:00', approvedAt: '' }
+        { otId: 'OT1001', category: 'ปกติ', userId: 'U_DEMO_USER', name: 'นิว', date: today, otSlot: 'OT-1', startTime: '17:00', endTime: '19:00', note: 'อยู่ช่วยแผนกรีดแพ็ค', status: 'รออนุมัติ', hrName: 'นนท์', superName: '', createdAt: today + ' 08:00:00', approvedAt: '' }
       ],
       retroRequests: [],
       logs: [],
