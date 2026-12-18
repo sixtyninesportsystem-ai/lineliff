@@ -489,7 +489,7 @@
 
   function populateEmployeeDropdowns() {
     const approved = state.users.filter((u) => u.status === 'approved');
-    const opts = approved.map((u) => `<option value="${escapeHtml(u.userId)}">${escapeHtml(u.name)} (${escapeHtml(u.department || '-')})</option>`).join('');
+    const opts = approved.map((u) => `<option value="${escapeHtml(u.userId)}">${escapeHtml(u.name)} (${escapeHtml(getRoleLabel(u.role))})</option>`).join('');
     [el.schedUserSelect, el.retroUserSelect, el.otUserSelect].forEach((sel) => {
       const prev = sel.value;
       sel.innerHTML = opts || '<option value="">ไม่มีพนักงาน</option>';
@@ -1418,7 +1418,7 @@
   // ==========================================================================
   // Demo Mode Mock Backend (v2)
   // ==========================================================================
-  const DEMO_KEY = 'puka_v2_demo_db_2';
+  const DEMO_KEY = 'puka_v2_demo_db_3';
   function getDemoDb() {
     try { const raw = localStorage.getItem(DEMO_KEY); if (raw) return JSON.parse(raw); } catch (_) {}
     const today = getLocalDateIso(new Date());
@@ -1426,7 +1426,7 @@
       settings: Object.assign({}, state.settings),
       users: [
         { userId: 'U_DEMO_USER', name: 'นิว', role: 'User', status: 'approved', department: 'ฝ่ายผลิต', pictureUrl: createAvatarSvg('น', '#059669'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'daily', basePay: 400, extraPay: 500, otRate: 75, bankName: 'ธนาคารกสิกรไทย (KBank)', bankAccount: '0123456789' },
-        { userId: 'U_DEMO_HR', name: 'นนท์', role: 'HR', status: 'approved', department: 'บุคคล (HR)', pictureUrl: createAvatarSvg('น', '#2563eb'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'monthly', basePay: 18000, extraPay: 1500, otRate: 112.5, bankName: '', bankAccount: '' },
+        { userId: 'U_DEMO_HR', name: 'นนท์', role: 'HR', status: 'approved', department: 'ฝ่ายบุคคล', pictureUrl: createAvatarSvg('น', '#2563eb'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'monthly', basePay: 18000, extraPay: 1500, otRate: 112.5, bankName: '', bankAccount: '' },
         { userId: 'U_DEMO_SUPER', name: 'พร้อม', role: 'Super', status: 'approved', department: 'ผู้บริหาร', pictureUrl: createAvatarSvg('พ', '#7c3aed'), createdAt: today + ' 07:30:00', ...DEFAULT_SHIFT, payType: 'monthly', basePay: 25000, extraPay: 2000, otRate: 150, bankName: '', bankAccount: '' },
         { userId: 'U_DEMO_PENDING', name: 'บอย', role: 'User', status: 'pending', department: 'คลังสินค้า', pictureUrl: createAvatarSvg('บ', '#d97706'), createdAt: today + ' 07:45:00', ...DEFAULT_SHIFT, payType: 'daily', basePay: 400, extraPay: 0, otRate: 75, bankName: '', bankAccount: '' }
       ],
