@@ -131,6 +131,8 @@
 
     confirmModal: $('confirmModal'), confirmSummary: $('confirmSummary'), confirmDetails: $('confirmDetails'),
     confirmCancelBtn: $('confirmCancelBtn'), confirmOkBtn: $('confirmOkBtn'),
+    signatureModal: $('signatureModal'), sigSummaryText: $('sigSummaryText'), sigCanvas: $('sigCanvas'),
+    sigHintText: $('sigHintText'), sigClearBtn: $('sigClearBtn'), sigCancelBtn: $('sigCancelBtn'), sigConfirmBtn: $('sigConfirmBtn'),
     alertModal: $('alertModal'), alertIcon: $('alertIcon'), alertTitle: $('alertTitle'),
     alertMessage: $('alertMessage'), alertCloseBtn: $('alertCloseBtn')
   };
@@ -141,6 +143,7 @@
   async function bootstrap() {
     startClock();
     el.regBank.innerHTML = buildBankOptionsHtml('');
+    initStaticTime24Pickers();
     initDefaultDates();
     bindEvents();
 
@@ -306,14 +309,19 @@
       .map((slot) => {
         const isActive = slot.state === 'active';
         const isDone = slot.state === 'done';
-        const stateCls = isActive ? 'state-active' : (isDone ? 'state-done' : 'state-locked');
+        const isPendingOt = slot.state === 'pending_approval';
+        const stateCls = isActive
+          ? 'state-active'
+          : (isDone ? 'state-done' : (isPendingOt ? 'state-pending-ot' : 'state-locked'));
         const otCls = slot.isOt ? 'is-ot' : '';
         const badgeText = isDone
           ? `✓ ${slot.scannedTime} น.`
-          : (isActive ? 'กดบันทึกเวลา' : 'รอคิว');
+          : (isActive ? 'กดบันทึกเวลา' : (isPendingOt ? '🔒 รออนุมัติ OT' : 'รอคิว'));
         const subText = isDone
           ? `เวลา ${slot.scheduledTime} น. · ${slot.timeStatus || 'บันทึกแล้ว'}`
-          : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`;
+          : (isPendingOt
+            ? `เวลา ${slot.scheduledTime} น. · รอ Super อนุมัติ (ยังไม่สามารถกดได้)`
+            : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`);
 
         return `
           <button type="button" class="seq-btn ${stateCls} ${otCls}" data-slot-key="${escapeHtml(slot.key)}" ${isActive ? '' : 'disabled'}>
@@ -581,10 +589,10 @@
       btn.addEventListener('click', () => {
         const tr = btn.closest('tr');
         el.editSchedDate.value = tr.dataset.date;
-        el.editR1In.value = tr.dataset.r1in;
-        el.editR1Out.value = tr.dataset.r1out;
-        el.editR2In.value = tr.dataset.r2in;
-        el.editR2Out.value = tr.dataset.r2out;
+        setTime24Value(el.editR1In, tr.dataset.r1in);
+        setTime24Value(el.editR1Out, tr.dataset.r1out);
+        setTime24Value(el.editR2In, tr.dataset.r2in);
+        setTime24Value(el.editR2Out, tr.dataset.r2out);
         el.superScheduleEditor.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
@@ -806,7 +814,7 @@
       .join('');
   }
 
-  function buildTime24PickerHtml(hiddenClass, valueStr, allow24) {
+  function buildTime24PickerHtml(hiddenClass, valueStr, allow24, step1) {
     const clean = /^\d{1,2}:\d{2}$/.test(String(valueStr || '').trim()) ? String(valueStr).trim() : '17:00';
     const parts = clean.split(':');
     let hh = Math.max(0, Math.min(allow24 ? 24 : 23, Number(parts[0]) || 0));
@@ -822,10 +830,15 @@
       hourOpts.push(`<option value="${hs}" ${hs === hhStr ? 'selected' : ''}>${hs}</option>`);
     }
 
-    const mins = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
-    if (mins.indexOf(mm) === -1) {
-      mins.push(mm);
-      mins.sort((a, b) => a - b);
+    const mins = [];
+    if (step1) {
+      for (let m = 0; m < 60; m++) mins.push(m);
+    } else {
+      for (let m = 0; m < 60; m += 5) mins.push(m);
+      if (mins.indexOf(mm) === -1) {
+        mins.push(mm);
+        mins.sort((a, b) => a - b);
+      }
     }
     const minOpts = mins
       .map((m) => {
@@ -840,13 +853,15 @@
         <span class="time24-sep">:</span>
         <select class="time24-mm" aria-label="นาที" ${hh === 24 ? 'disabled' : ''}>${minOpts}</select>
         <span class="time24-unit">น.</span>
-        <input type="hidden" class="${hiddenClass}" value="${normVal}" />
+        ${hiddenClass ? `<input type="hidden" class="${hiddenClass}" value="${normVal}" />` : ''}
       </div>
     `;
   }
 
   function wireTime24Pickers(container) {
     container.querySelectorAll('.time24-picker').forEach((picker) => {
+      if (picker.dataset.wired === '1') return;
+      picker.dataset.wired = '1';
       const hhSel = picker.querySelector('.time24-hh');
       const mmSel = picker.querySelector('.time24-mm');
       const hidden = picker.querySelector('input[type="hidden"]');
@@ -857,12 +872,148 @@
         } else {
           mmSel.disabled = false;
         }
-        hidden.value = `${hhSel.value}:${mmSel.value}`;
+        if (hidden) hidden.value = `${hhSel.value}:${mmSel.value}`;
       };
       hhSel.addEventListener('change', sync);
       mmSel.addEventListener('change', sync);
       sync();
     });
+  }
+
+  function initStaticTime24Pickers() {
+    document.querySelectorAll('input[data-time24="1"]').forEach((hidden) => {
+      if (hidden.dataset.upgraded === '1') return;
+      hidden.dataset.upgraded = '1';
+      const allow24 = hidden.dataset.allow24 === '1';
+      const step1 = hidden.dataset.step1 === '1';
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = buildTime24PickerHtml('', hidden.value || '08:00', allow24, step1);
+      const picker = wrapper.firstElementChild;
+      hidden.parentNode.insertBefore(picker, hidden);
+      picker.appendChild(hidden);
+      wireTime24Pickers(picker.parentNode);
+    });
+  }
+
+  function setTime24Value(hiddenEl, valStr) {
+    if (!hiddenEl) return;
+    const clean = /^\d{1,2}:\d{2}$/.test(String(valStr || '').trim()) ? String(valStr).trim() : '08:00';
+    const [rawH, rawM] = clean.split(':');
+    const hh = String(Math.max(0, Math.min(24, Number(rawH) || 0))).padStart(2, '0');
+    const mm = hh === '24' ? '00' : String(Math.max(0, Math.min(59, Number(rawM) || 0))).padStart(2, '0');
+    const picker = hiddenEl.closest('.time24-picker');
+    if (picker) {
+      const hhSel = picker.querySelector('.time24-hh');
+      const mmSel = picker.querySelector('.time24-mm');
+      if (hhSel) hhSel.value = hh;
+      if (mmSel) {
+        if (!Array.from(mmSel.options).some((o) => o.value === mm)) {
+          const opt = document.createElement('option');
+          opt.value = mm;
+          opt.textContent = mm;
+          mmSel.appendChild(opt);
+        }
+        mmSel.value = mm;
+        mmSel.disabled = hh === '24';
+      }
+    }
+    hiddenEl.value = `${hh}:${mm}`;
+  }
+
+  function openSignatureModal(summaryText) {
+    return new Promise((resolve) => {
+      el.sigSummaryText.textContent = summaryText || 'กรุณาลงลายเซ็นเพื่อยืนยันการอนุมัติ';
+      el.sigHintText.textContent = 'ใช้นิ้วหรือเมาส์เซ็นชื่อในกรอบด้านบน (เซ็นอะไรก็ได้)';
+      el.sigHintText.classList.remove('error');
+
+      const canvas = el.sigCanvas;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      let drawing = false;
+      let hasStroke = false;
+
+      const getPos = (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return { x: (ev.clientX - rect.left) * scaleX, y: (ev.clientY - rect.top) * scaleY };
+      };
+
+      const onDown = (ev) => {
+        ev.preventDefault();
+        drawing = true;
+        hasStroke = true;
+        el.sigHintText.classList.remove('error');
+        const p = getPos(ev);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + 0.1, p.y + 0.1);
+        ctx.stroke();
+        if (canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+        }
+      };
+      const onMove = (ev) => {
+        if (!drawing) return;
+        ev.preventDefault();
+        const p = getPos(ev);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      };
+      const onUp = () => { drawing = false; };
+
+      const onClear = () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        hasStroke = false;
+      };
+
+      const cleanup = (result) => {
+        canvas.removeEventListener('pointerdown', onDown);
+        canvas.removeEventListener('pointermove', onMove);
+        canvas.removeEventListener('pointerup', onUp);
+        canvas.removeEventListener('pointercancel', onUp);
+        el.sigClearBtn.removeEventListener('click', onClear);
+        el.sigCancelBtn.removeEventListener('click', onCancel);
+        el.sigConfirmBtn.removeEventListener('click', onConfirm);
+        el.signatureModal.classList.add('hidden');
+        resolve(result);
+      };
+
+      const onCancel = () => cleanup(null);
+      const onConfirm = () => {
+        if (!hasStroke) {
+          el.sigHintText.textContent = '⚠️ กรุณาวาดลายเซ็นในกรอบด้านบนก่อนกดยืนยัน';
+          el.sigHintText.classList.add('error');
+          return;
+        }
+        const dataUrl = canvas.toDataURL('image/png');
+        cleanup(dataUrl);
+      };
+
+      canvas.addEventListener('pointerdown', onDown);
+      canvas.addEventListener('pointermove', onMove);
+      canvas.addEventListener('pointerup', onUp);
+      canvas.addEventListener('pointercancel', onUp);
+      el.sigClearBtn.addEventListener('click', onClear);
+      el.sigCancelBtn.addEventListener('click', onCancel);
+      el.sigConfirmBtn.addEventListener('click', onConfirm);
+      el.signatureModal.classList.remove('hidden');
+    });
+  }
+
+  function renderSignaturePreviewHtml(sigData) {
+    if (!sigData) return '';
+    if (String(sigData).startsWith('data:image/')) {
+      return `<div><span class="sig-badge">✍️ ลงลายเซ็น Super แล้ว</span><img class="sig-thumb" src="${escapeHtml(sigData)}" alt="ลายเซ็นผู้อนุมัติ" /></div>`;
+    }
+    return `<div><span class="sig-badge">✍️ อนุมัติโดย Super แล้ว</span></div>`;
   }
 
   function addOtRow(prefill) {
@@ -958,6 +1109,7 @@
           <div class="approval-meta">
             วันที่: ${escapeHtml(it.date)} (${escapeHtml(it.category)}) · หมายเหตุ: ${escapeHtml(it.note || '-')}<br/>
             ผู้เปิด (HR): ${escapeHtml(it.hrName || '-')} · ผู้อนุมัติ (Super): ${escapeHtml(it.superName || 'รออนุมัติ')}
+            ${it.status === 'อนุมัติแล้ว' ? renderSignaturePreviewHtml(it.signatureData) : ''}
           </div>
           ${it.status === 'รออนุมัติ' ? `<button type="button" class="btn btn-outline btn-sm edit-ot-btn" data-ot='${escapeHtml(JSON.stringify(it))}'>✏️ แก้ไขรายการนี้</button>` : ''}
         </div>
@@ -1099,8 +1251,13 @@
     const runBatchOtDecision = async (decision, btn) => {
       const ids = getSelectedOtIds();
       if (!ids.length) { showAlert('ยังไม่ได้เลือกรายการ', 'กรุณาติ๊กเลือกรายการ OT อย่างน้อย 1 รายการ', 'danger'); return; }
+      let signatureData = '';
+      if (decision === 'approve') {
+        signatureData = await openSignatureModal(`ยืนยันอนุมัติคำขอ OT ทั้งหมด ${ids.length} รายการ`);
+        if (!signatureData) return;
+      }
       btn.disabled = true;
-      const r = await apiCall({ action: 'decideOtRequestsBatch', userId: state.user.userId, otIds: JSON.stringify(ids), decision });
+      const r = await apiCall({ action: 'decideOtRequestsBatch', userId: state.user.userId, otIds: JSON.stringify(ids), decision, signatureData });
       btn.disabled = false;
       showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
       await loadPendingApprovals();
@@ -1113,8 +1270,14 @@
 
     el.approvalsList.querySelectorAll('.decide-ot-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        const decision = btn.dataset.dec;
+        let signatureData = '';
+        if (decision === 'approve') {
+          signatureData = await openSignatureModal('ยืนยันอนุมัติคำขอเปิด OT รายการนี้');
+          if (!signatureData) return;
+        }
         btn.disabled = true;
-        const r = await apiCall({ action: 'decideOtRequest', userId: state.user.userId, otId: btn.dataset.id, decision: btn.dataset.dec });
+        const r = await apiCall({ action: 'decideOtRequest', userId: state.user.userId, otId: btn.dataset.id, decision, signatureData });
         showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
         await loadPendingApprovals();
       });
@@ -1122,8 +1285,14 @@
 
     el.approvalsList.querySelectorAll('.decide-retro-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        const decision = btn.dataset.dec;
+        let signatureData = '';
+        if (decision === 'approve') {
+          signatureData = await openSignatureModal('ยืนยันอนุมัติคำขอบันทึกเวลาย้อนหลังรายการนี้');
+          if (!signatureData) return;
+        }
         btn.disabled = true;
-        const r = await apiCall({ action: 'decideRetroRequest', userId: state.user.userId, reqId: btn.dataset.id, decision: btn.dataset.dec });
+        const r = await apiCall({ action: 'decideRetroRequest', userId: state.user.userId, reqId: btn.dataset.id, decision, signatureData });
         showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
         await loadPendingApprovals();
       });
@@ -1462,7 +1631,7 @@
     // Retro Attendance Form
     el.retroUserSelect.addEventListener('change', loadRetroSlotOptions);
     el.retroDateInput.addEventListener('change', loadRetroSlotOptions);
-    el.retroCancelBtn.addEventListener('click', () => { el.retroNoteInput.value = ''; el.retroTimeInput.value = ''; });
+    el.retroCancelBtn.addEventListener('click', () => { el.retroNoteInput.value = ''; setTime24Value(el.retroTimeInput, '08:00'); });
     el.retroStatusFilter.addEventListener('change', loadRetroRequests);
     el.retroForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1691,7 +1860,7 @@
 
   function buildDemoTodayPlan(db, user, dateIso) {
     const sc = db.schedules[dateIso + '_' + user.userId] || { r1In: '08:00', r1Out: '12:00', r2In: '13:00', r2Out: '17:00' };
-    const ots = db.otRequests.filter((o) => o.userId === user.userId && o.date === dateIso && o.status === 'อนุมัติแล้ว');
+    const ots = db.otRequests.filter((o) => o.userId === user.userId && o.date === dateIso && o.status !== 'ไม่อนุมัติ');
     const raw = [
       { key: 'เข้า รอบ-1', label: 'เข้า รอบ-1', scheduledTime: sc.r1In, orderMin: timeToMinutes(sc.r1In) * 10 + 1, isOt: false },
       { key: 'ออก รอบ-1', label: 'ออก รอบ-1', scheduledTime: sc.r1Out, orderMin: timeToMinutes(sc.r1Out) * 10 + 2, isOt: false },
@@ -1699,8 +1868,9 @@
       { key: 'ออก รอบ-2', label: 'ออก รอบ-2', scheduledTime: sc.r2Out, orderMin: timeToMinutes(sc.r2Out) * 10 + 6, isOt: false }
     ];
     ots.forEach((ot) => {
-      raw.push({ key: 'เข้า ' + ot.otSlot, label: 'เข้า ' + ot.otSlot, scheduledTime: ot.startTime, orderMin: timeToMinutes(ot.startTime) * 10 + 3, isOt: true, otNote: ot.note });
-      raw.push({ key: 'ออก ' + ot.otSlot, label: 'ออก ' + ot.otSlot, scheduledTime: ot.endTime, orderMin: timeToMinutes(ot.endTime) * 10 + 4, isOt: true, otNote: ot.note });
+      const otApproved = ot.status === 'อนุมัติแล้ว';
+      raw.push({ key: 'เข้า ' + ot.otSlot, label: 'เข้า ' + ot.otSlot, scheduledTime: ot.startTime, orderMin: timeToMinutes(ot.startTime) * 10 + 3, isOt: true, otApproved, otNote: ot.note });
+      raw.push({ key: 'ออก ' + ot.otSlot, label: 'ออก ' + ot.otSlot, scheduledTime: ot.endTime, orderMin: timeToMinutes(ot.endTime) * 10 + 4, isOt: true, otApproved, otNote: ot.note });
     });
     raw.sort((a, b) => a.orderMin - b.orderMin);
     const logs = db.logs.filter((l) => l.userId === user.userId && l.timestamp.startsWith(dateIso));
@@ -1708,6 +1878,7 @@
     return raw.map((s) => {
       const found = logs.find((l) => l.type === s.key);
       if (found) return { ...s, state: 'done', scannedTime: found.timestamp.split(' ')[1].slice(0, 5), timeStatus: found.timeStatus };
+      if (s.isOt && !s.otApproved) return { ...s, state: 'pending_approval', scannedTime: '', timeStatus: 'รอ Super อนุมัติ' };
       if (!activeFound) { activeFound = true; return { ...s, state: 'active', scannedTime: '' }; }
       return { ...s, state: 'locked', scannedTime: '' };
     });
@@ -1772,14 +1943,14 @@
       }
       case 'decideOtRequest': {
         const o = db.otRequests.find((x) => x.otId === p.otId);
-        if (o) { o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; o.superName = me.name; saveDemoDb(db); }
+        if (o) { o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; o.superName = me.name; if (p.signatureData) o.signatureData = p.signatureData; saveDemoDb(db); }
         return { ok: true, message: 'อัปเดตสถานะแล้ว' };
       }
       case 'decideOtRequestsBatch': {
         const ids = JSON.parse(p.otIds || '[]');
         let c = 0;
         db.otRequests.forEach((o) => {
-          if (ids.includes(o.otId)) { o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; o.superName = me.name; c++; }
+          if (ids.includes(o.otId)) { o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; o.superName = me.name; if (p.signatureData) o.signatureData = p.signatureData; c++; }
         });
         saveDemoDb(db);
         return { ok: true, message: `${p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'} คำขอ OT ทั้งหมด ${c} รายการ` };

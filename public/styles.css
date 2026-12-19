@@ -1534,6 +1534,72 @@ body {
   white-space: nowrap;
 }
 
+/* Electronic Signature Pad Modal */
+.sig-canvas-wrap {
+  border: 2px dashed #94a3b8;
+  border-radius: 14px;
+  background: #f8fafc;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.sig-canvas {
+  display: block;
+  width: 100%;
+  height: 140px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sig-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.sig-hint.error {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.sig-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-top: 4px;
+}
+
+.sig-thumb {
+  display: block;
+  max-width: 140px;
+  max-height: 48px;
+  margin-top: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 2px;
+}
+
+.seq-btn.state-pending-ot {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.seq-btn.state-pending-ot .seq-btn-badge {
+  background: #e2e8f0;
+  color: #475569;
+}
+
 .batch-approve-bar {
   background: #f5f3ff;
   border: 1.5px solid #c4b5fd;

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261219v1" />
+  <link rel="stylesheet" href="styles.css?v=20261219v2" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -261,10 +261,10 @@
                 <input id="editSchedDate" class="form-input" type="date" style="padding: 6px 8px; font-size: 12px;" />
               </div>
               <div class="shift-time-grid">
-                <div class="shift-time-field"><label>รอบ-1 เข้า</label><input id="editR1In" type="time" value="08:00" /></div>
-                <div class="shift-time-field"><label>รอบ-1 ออก</label><input id="editR1Out" type="time" value="12:00" /></div>
-                <div class="shift-time-field"><label>รอบ-2 เข้า</label><input id="editR2In" type="time" value="13:00" /></div>
-                <div class="shift-time-field"><label>รอบ-2 ออก</label><input id="editR2Out" type="time" value="17:00" /></div>
+                <div class="shift-time-field"><label>รอบ-1 เข้า (00:00–24:00)</label><input id="editR1In" type="hidden" value="08:00" data-time24="1" /></div>
+                <div class="shift-time-field"><label>รอบ-1 ออก (00:00–24:00)</label><input id="editR1Out" type="hidden" value="12:00" data-time24="1" data-allow24="1" /></div>
+                <div class="shift-time-field"><label>รอบ-2 เข้า (00:00–24:00)</label><input id="editR2In" type="hidden" value="13:00" data-time24="1" /></div>
+                <div class="shift-time-field"><label>รอบ-2 ออก (00:00–24:00)</label><input id="editR2Out" type="hidden" value="17:00" data-time24="1" data-allow24="1" /></div>
               </div>
               <button id="saveScheduleBtn" class="btn btn-primary btn-sm btn-block" type="button">บันทึกตารางเวลานี้</button>
             </div>
@@ -383,8 +383,8 @@
             </div>
             <div class="filter-row" style="margin-bottom: 4px;">
               <div>
-                <label class="form-label">เวลา *</label>
-                <input id="retroTimeInput" class="form-input" type="time" required />
+                <label class="form-label">เวลา * (00:00–24:00)</label>
+                <input id="retroTimeInput" type="hidden" value="08:00" data-time24="1" data-allow24="1" data-step1="1" />
               </div>
               <div>
                 <label class="form-label">เข้า/ออก (ตามตาราง) *</label>
@@ -580,6 +580,26 @@
     </div>
   </div>
 
+  <!-- หน้าต่างลงลายเซ็นอิเล็กทรอนิกส์ (Super อนุมัติ) -->
+  <div id="signatureModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-icon confirm">✍️</div>
+      <div class="modal-title">ลงลายเซ็นอิเล็กทรอนิกส์เพื่ออนุมัติ</div>
+      <div id="sigSummaryText" class="modal-desc" style="margin-bottom: 10px;">-</div>
+      <div class="sig-canvas-wrap">
+        <canvas id="sigCanvas" class="sig-canvas" width="320" height="140"></canvas>
+      </div>
+      <div id="sigHintText" class="sig-hint">ใช้นิ้วหรือเมาส์เซ็นชื่อในกรอบด้านบน (เซ็นอะไรก็ได้)</div>
+      <div style="margin-bottom: 10px;">
+        <button id="sigClearBtn" class="btn btn-outline btn-sm" type="button">ล้างลายเซ็น</button>
+      </div>
+      <div class="modal-actions">
+        <button id="sigCancelBtn" class="btn btn-secondary" type="button">ยกเลิก</button>
+        <button id="sigConfirmBtn" class="btn btn-primary" type="button">ยืนยันอนุมัติ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- หน้าต่างแจ้งเตือนทั่วไป -->
   <div id="alertModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true">
     <div class="modal-card">
@@ -590,7 +610,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261219v1"></script>
-  <script src="app.js?v=20261219v1"></script>
+  <script src="config.js?v=20261219v2"></script>
+  <script src="app.js?v=20261219v2"></script>
 </body>
 </html>
