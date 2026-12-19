@@ -806,6 +806,65 @@
       .join('');
   }
 
+  function buildTime24PickerHtml(hiddenClass, valueStr, allow24) {
+    const clean = /^\d{1,2}:\d{2}$/.test(String(valueStr || '').trim()) ? String(valueStr).trim() : '17:00';
+    const parts = clean.split(':');
+    let hh = Math.max(0, Math.min(allow24 ? 24 : 23, Number(parts[0]) || 0));
+    let mm = hh === 24 ? 0 : Math.max(0, Math.min(59, Number(parts[1]) || 0));
+    const hhStr = String(hh).padStart(2, '0');
+    const mmStr = String(mm).padStart(2, '0');
+    const normVal = `${hhStr}:${mmStr}`;
+
+    const maxH = allow24 ? 24 : 23;
+    const hourOpts = [];
+    for (let h = 0; h <= maxH; h++) {
+      const hs = String(h).padStart(2, '0');
+      hourOpts.push(`<option value="${hs}" ${hs === hhStr ? 'selected' : ''}>${hs}</option>`);
+    }
+
+    const mins = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+    if (mins.indexOf(mm) === -1) {
+      mins.push(mm);
+      mins.sort((a, b) => a - b);
+    }
+    const minOpts = mins
+      .map((m) => {
+        const ms = String(m).padStart(2, '0');
+        return `<option value="${ms}" ${ms === mmStr ? 'selected' : ''}>${ms}</option>`;
+      })
+      .join('');
+
+    return `
+      <div class="time24-picker" data-allow24="${allow24 ? '1' : '0'}">
+        <select class="time24-hh" aria-label="ชั่วโมง (00-24)">${hourOpts.join('')}</select>
+        <span class="time24-sep">:</span>
+        <select class="time24-mm" aria-label="นาที" ${hh === 24 ? 'disabled' : ''}>${minOpts}</select>
+        <span class="time24-unit">น.</span>
+        <input type="hidden" class="${hiddenClass}" value="${normVal}" />
+      </div>
+    `;
+  }
+
+  function wireTime24Pickers(container) {
+    container.querySelectorAll('.time24-picker').forEach((picker) => {
+      const hhSel = picker.querySelector('.time24-hh');
+      const mmSel = picker.querySelector('.time24-mm');
+      const hidden = picker.querySelector('input[type="hidden"]');
+      const sync = () => {
+        if (hhSel.value === '24') {
+          mmSel.value = '00';
+          mmSel.disabled = true;
+        } else {
+          mmSel.disabled = false;
+        }
+        hidden.value = `${hhSel.value}:${mmSel.value}`;
+      };
+      hhSel.addEventListener('change', sync);
+      mmSel.addEventListener('change', sync);
+      sync();
+    });
+  }
+
   function addOtRow(prefill) {
     const rows = el.otRowsContainer.querySelectorAll('.ot-row-item');
     const lastRow = rows.length ? rows[rows.length - 1] : null;
@@ -834,14 +893,15 @@
         </div>
       </div>
       <div class="shift-time-grid">
-        <div class="shift-time-field"><label>เวลาเข้า OT *</label><input type="time" class="ot-row-start" value="${escapeHtml(startVal)}" required /></div>
-        <div class="shift-time-field"><label>เวลาออก OT *</label><input type="time" class="ot-row-end" value="${escapeHtml(endVal)}" required /></div>
+        <div class="shift-time-field"><label>เวลาเข้า OT * (00:00–24:00)</label>${buildTime24PickerHtml('ot-row-start', startVal, false)}</div>
+        <div class="shift-time-field"><label>เวลาออก OT * (00:00–24:00)</label>${buildTime24PickerHtml('ot-row-end', endVal, true)}</div>
       </div>
       <div>
         <input class="form-input ot-row-note" type="text" style="padding:6px 8px; font-size:12px;" value="${escapeHtml(noteVal)}" placeholder="หมายเหตุ เช่น ไม่พักกลางวัน / อยู่ช่วยแพ็ค" />
       </div>
     `;
 
+    wireTime24Pickers(div);
     div.querySelector('.remove-ot-row-btn').addEventListener('click', () => {
       if (el.otRowsContainer.querySelectorAll('.ot-row-item').length <= 1) return;
       div.remove();
