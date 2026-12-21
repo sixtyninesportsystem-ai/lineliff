@@ -93,6 +93,8 @@
     empTabScheduleBtn: $('empTabScheduleBtn'), empTabProfileBtn: $('empTabProfileBtn'), empTabGpsBtn: $('empTabGpsBtn'),
     empScheduleSection: $('empScheduleSection'), empProfileSection: $('empProfileSection'), empGpsSection: $('empGpsSection'),
     schedUserSelect: $('schedUserSelect'), schedMonthInput: $('schedMonthInput'), loadScheduleBtn: $('loadScheduleBtn'),
+    schedUserSearchInput: $('schedUserSearchInput'), schedUserToggleBtn: $('schedUserToggleBtn'), schedUserDropdown: $('schedUserDropdown'),
+    profileUserSearchInput: $('profileUserSearchInput'), profileUserToggleBtn: $('profileUserToggleBtn'), profileUserDropdown: $('profileUserDropdown'),
     superScheduleEditor: $('superScheduleEditor'), editSchedDate: $('editSchedDate'),
     editR1In: $('editR1In'), editR1Out: $('editR1Out'), editR2In: $('editR2In'), editR2Out: $('editR2Out'),
     saveScheduleBtn: $('saveScheduleBtn'), scheduleTableWrap: $('scheduleTableWrap'),
@@ -295,8 +297,43 @@
    * ปุ่มสแกนแบบเรียงลำดับตามตารางงาน + OT ที่อนุมัติแล้ว
    * ปุ่มถัดไปปุ่มเดียวจะเป็นสีเขียวกดได้ ส่วนปุ่มอื่นจะเป็นสีเทา/สแกนแล้วกดไม่ได้
    */
+  function recomputeClientPlanStates(plan) {
+    if (!Array.isArray(plan) || !plan.length) return [];
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    let foundNextActive = false;
+    return plan.map((slot, idx) => {
+      if (slot.state === 'done') return slot;
+      if (slot.isOt && slot.otApproved === false) {
+        return { ...slot, state: 'pending_approval', timeStatus: 'รอ Super อนุมัติ' };
+      }
+      if (slot.state === 'pending_approval') return slot;
+
+      const slotMin = timeToMinutes(slot.scheduledTime);
+      let nextLaterMin = null;
+      for (let j = idx + 1; j < plan.length; j++) {
+        const cand = plan[j];
+        if (cand.state === 'pending_approval' || (cand.isOt && cand.otApproved === false)) continue;
+        const candMin = timeToMinutes(cand.scheduledTime);
+        if (candMin > slotMin) {
+          nextLaterMin = candMin;
+          break;
+        }
+      }
+      if (nextLaterMin !== null && nowMin >= nextLaterMin) {
+        return { ...slot, state: 'missed', timeStatus: 'ขาดงาน' };
+      }
+      if (!foundNextActive) {
+        foundNextActive = true;
+        return { ...slot, state: 'active' };
+      }
+      return { ...slot, state: 'locked' };
+    });
+  }
+
   function renderSequentialButtons() {
-    const plan = state.todayPlan || [];
+    const plan = recomputeClientPlanStates(state.todayPlan || []);
+    state.todayPlan = plan;
     const doneCount = plan.filter((s) => s.state === 'done').length;
     el.scanProgressBadge.textContent = `${doneCount}/${plan.length} รายการ`;
 
@@ -310,18 +347,21 @@
         const isActive = slot.state === 'active';
         const isDone = slot.state === 'done';
         const isPendingOt = slot.state === 'pending_approval';
+        const isMissed = slot.state === 'missed';
         const stateCls = isActive
           ? 'state-active'
-          : (isDone ? 'state-done' : (isPendingOt ? 'state-pending-ot' : 'state-locked'));
+          : (isDone ? 'state-done' : (isMissed ? 'state-missed' : (isPendingOt ? 'state-pending-ot' : 'state-locked')));
         const otCls = slot.isOt ? 'is-ot' : '';
         const badgeText = isDone
           ? `✓ ${slot.scannedTime} น.`
-          : (isActive ? 'กดบันทึกเวลา' : (isPendingOt ? '🔒 รออนุมัติ OT' : 'รอคิว'));
+          : (isActive ? 'กดบันทึกเวลา' : (isMissed ? '❌ ขาดงาน' : (isPendingOt ? '🔒 รออนุมัติ OT' : 'รอคิว')));
         const subText = isDone
           ? `เวลา ${slot.scheduledTime} น. · ${slot.timeStatus || 'บันทึกแล้ว'}`
-          : (isPendingOt
-            ? `เวลา ${slot.scheduledTime} น. · รอ Super อนุมัติ (ยังไม่สามารถกดได้)`
-            : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`);
+          : (isMissed
+            ? `เวลา ${slot.scheduledTime} น. · เลยช่วงเวลาแล้ว (ไม่สามารถสแกนย้อนหลังได้)`
+            : (isPendingOt
+              ? `เวลา ${slot.scheduledTime} น. · รอ Super อนุมัติ (ยังไม่สามารถกดได้)`
+              : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`));
 
         return `
           <button type="button" class="seq-btn ${stateCls} ${otCls}" data-slot-key="${escapeHtml(slot.key)}" ${isActive ? '' : 'disabled'}>
@@ -495,6 +535,95 @@
     }
   }
 
+  function syncSchedSearchLabel() {
+    if (!el.schedUserSearchInput) return;
+    const selOpt = el.schedUserSelect.options[el.schedUserSelect.selectedIndex];
+    el.schedUserSearchInput.value = selOpt ? selOpt.textContent : '';
+  }
+
+  function filterUsersListByUid(uid) {
+    state.profileFilterUid = uid || '';
+    if (!el.usersList) return;
+    el.usersList.querySelectorAll('.user-row').forEach((row) => {
+      row.classList.toggle('hidden', !!state.profileFilterUid && row.dataset.uid !== state.profileFilterUid);
+    });
+  }
+
+  function setupSearchableUserDropdown({ inputEl, toggleBtn, dropdownEl, getItems, getSelectedValue, onSelect, includeAllLabel }) {
+    if (!inputEl || !dropdownEl || inputEl.dataset.comboWired === '1') return;
+    inputEl.dataset.comboWired = '1';
+    let isOpen = false;
+
+    const renderList = (query) => {
+      const q = String(query || '').trim().toLowerCase();
+      const currentVal = getSelectedValue();
+      const items = getItems();
+      const filtered = q
+        ? items.filter((it) => `${it.name} ${it.department || ''} ${it.roleLabel || ''}`.toLowerCase().includes(q))
+        : items;
+
+      const htmlParts = [];
+      if (includeAllLabel && (!q || includeAllLabel.toLowerCase().includes(q))) {
+        htmlParts.push(`
+          <button type="button" class="searchable-option ${currentVal === '' ? 'selected' : ''}" data-uid="" data-label="${escapeHtml(includeAllLabel)}">
+            <span>${escapeHtml(includeAllLabel)}</span>
+            <span class="searchable-option-sub">แสดงรายชื่อทั้งหมด (${items.length} คน)</span>
+          </button>
+        `);
+      }
+
+      filtered.forEach((it) => {
+        const label = `${it.name} (${it.roleLabel})`;
+        htmlParts.push(`
+          <button type="button" class="searchable-option ${currentVal === it.userId ? 'selected' : ''}" data-uid="${escapeHtml(it.userId)}" data-label="${escapeHtml(label)}">
+            <span>${escapeHtml(label)}</span>
+            <span class="searchable-option-sub">แผนก: ${escapeHtml(it.department || '-')}</span>
+          </button>
+        `);
+      });
+
+      dropdownEl.innerHTML = htmlParts.length ? htmlParts.join('') : '<div class="searchable-empty">ไม่พบชื่อพนักงานที่ค้นหา</div>';
+      dropdownEl.querySelectorAll('.searchable-option').forEach((btn) => {
+        btn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const uid = btn.dataset.uid;
+          inputEl.value = uid ? btn.dataset.label : '';
+          closeMenu();
+          onSelect(uid, btn.dataset.label);
+        });
+      });
+    };
+
+    const openMenu = (showAll) => {
+      isOpen = true;
+      renderList(showAll ? '' : inputEl.value);
+      dropdownEl.classList.remove('hidden');
+    };
+
+    const closeMenu = () => {
+      isOpen = false;
+      dropdownEl.classList.add('hidden');
+    };
+
+    inputEl.addEventListener('focus', () => {
+      inputEl.select();
+      openMenu(true);
+    });
+    inputEl.addEventListener('input', () => openMenu(false));
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        if (isOpen) { closeMenu(); } else { inputEl.focus(); openMenu(true); }
+      });
+    }
+    document.addEventListener('click', (ev) => {
+      if (!isOpen) return;
+      if (!inputEl.closest('.searchable-select').contains(ev.target)) {
+        closeMenu();
+        if (!includeAllLabel) syncSchedSearchLabel();
+      }
+    });
+  }
+
   function populateEmployeeDropdowns() {
     const approved = state.users.filter((u) => u.status === 'approved');
     const opts = approved.map((u) => `<option value="${escapeHtml(u.userId)}">${escapeHtml(u.name)} (${escapeHtml(getRoleLabel(u.role))})</option>`).join('');
@@ -503,6 +632,31 @@
       sel.innerHTML = opts || '<option value="">ไม่มีพนักงาน</option>';
       if (prev) sel.value = prev;
     });
+    syncSchedSearchLabel();
+
+    setupSearchableUserDropdown({
+      inputEl: el.schedUserSearchInput,
+      toggleBtn: el.schedUserToggleBtn,
+      dropdownEl: el.schedUserDropdown,
+      getItems: () => state.users.filter((u) => u.status === 'approved').map((u) => ({ userId: u.userId, name: u.name, department: u.department, roleLabel: getRoleLabel(u.role) })),
+      getSelectedValue: () => el.schedUserSelect.value,
+      onSelect: (uid) => {
+        el.schedUserSelect.value = uid;
+        syncSchedSearchLabel();
+        loadScheduleTable();
+      }
+    });
+
+    setupSearchableUserDropdown({
+      inputEl: el.profileUserSearchInput,
+      toggleBtn: el.profileUserToggleBtn,
+      dropdownEl: el.profileUserDropdown,
+      getItems: () => state.users.map((u) => ({ userId: u.userId, name: u.name, department: u.department, roleLabel: getRoleLabel(u.role) })),
+      getSelectedValue: () => state.profileFilterUid || '',
+      includeAllLabel: '👥 แสดงพนักงานทุกคน',
+      onSelect: (uid) => filterUsersListByUid(uid)
+    });
+
     el.otRowsContainer.querySelectorAll('.ot-row-user').forEach((sel) => {
       const prev = sel.value;
       sel.innerHTML = opts || '<option value="">ไม่มีพนักงาน</option>';
@@ -1874,11 +2028,26 @@
     });
     raw.sort((a, b) => a.orderMin - b.orderMin);
     const logs = db.logs.filter((l) => l.userId === user.userId && l.timestamp.startsWith(dateIso));
+    const now = new Date();
+    const nowMin = dateIso === getLocalDateIso(now) ? (now.getHours() * 60 + now.getMinutes()) : null;
     let activeFound = false;
-    return raw.map((s) => {
+    return raw.map((s, idx) => {
       const found = logs.find((l) => l.type === s.key);
       if (found) return { ...s, state: 'done', scannedTime: found.timestamp.split(' ')[1].slice(0, 5), timeStatus: found.timeStatus };
       if (s.isOt && !s.otApproved) return { ...s, state: 'pending_approval', scannedTime: '', timeStatus: 'รอ Super อนุมัติ' };
+      if (nowMin !== null) {
+        const sMin = timeToMinutes(s.scheduledTime);
+        let nextLaterMin = null;
+        for (let j = idx + 1; j < raw.length; j++) {
+          const c = raw[j];
+          if (c.isOt && !c.otApproved) continue;
+          const cMin = timeToMinutes(c.scheduledTime);
+          if (cMin > sMin) { nextLaterMin = cMin; break; }
+        }
+        if (nextLaterMin !== null && nowMin >= nextLaterMin) {
+          return { ...s, state: 'missed', scannedTime: '', timeStatus: 'ขาดงาน' };
+        }
+      }
       if (!activeFound) { activeFound = true; return { ...s, state: 'active', scannedTime: '' }; }
       return { ...s, state: 'locked', scannedTime: '' };
     });
@@ -2003,11 +2172,17 @@
   }
 
   function startClock() {
+    let lastMinuteKey = '';
     const tick = () => {
       const now = new Date();
       el.liveClock.textContent = formatTimeHHMMSS(now);
       el.liveDate.textContent = formatThaiDate(now);
       el.headerDateShort.textContent = formatShortDate(now);
+      const minKey = `${now.getHours()}:${now.getMinutes()}`;
+      if (minKey !== lastMinuteKey) {
+        lastMinuteKey = minKey;
+        if (state.todayPlan && state.todayPlan.length) renderSequentialButtons();
+      }
     };
     tick();
     setInterval(tick, 1000);

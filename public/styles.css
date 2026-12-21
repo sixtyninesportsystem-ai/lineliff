@@ -1600,6 +1600,111 @@ body {
   color: #475569;
 }
 
+.seq-btn.state-missed {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+  opacity: 0.88;
+  cursor: not-allowed;
+}
+
+.seq-btn.state-missed .seq-btn-title {
+  color: #991b1b;
+}
+
+.seq-btn.state-missed .seq-btn-sub {
+  color: #b91c1c;
+}
+
+.seq-btn.state-missed .seq-btn-badge {
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+/* Searchable Employee Dropdown (Combobox) */
+.searchable-select {
+  position: relative;
+  width: 100%;
+}
+
+.searchable-input {
+  width: 100%;
+  padding-right: 32px !important;
+}
+
+.searchable-toggle-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.searchable-toggle-btn:hover {
+  background: #f1f5f9;
+  color: var(--text);
+}
+
+.searchable-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  z-index: 60;
+  padding: 4px;
+}
+
+.searchable-option {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.searchable-option:hover,
+.searchable-option.selected {
+  background: var(--line-green-soft);
+  color: var(--line-green-dark);
+}
+
+.searchable-option-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.searchable-empty {
+  padding: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .batch-approve-bar {
   background: #f5f3ff;
   border: 1.5px solid #c4b5fd;

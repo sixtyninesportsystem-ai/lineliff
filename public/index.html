@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261219v2" />
+  <link rel="stylesheet" href="styles.css?v=20261221v1" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -246,7 +246,12 @@
               <span>ตารางเวลาพนักงาน (กำหนดเวลา / บันทึกเวลาจริง)</span>
             </div>
             <div class="filter-row">
-              <select id="schedUserSelect" class="form-select" aria-label="เลือกพนักงาน"></select>
+              <div class="searchable-select" id="schedUserCombo">
+                <input id="schedUserSearchInput" class="form-input searchable-input" type="text" placeholder="🔍 ค้นหาหรือเลือกชื่อพนักงาน..." autocomplete="off" aria-label="ค้นหาชื่อพนักงาน" />
+                <button id="schedUserToggleBtn" class="searchable-toggle-btn" type="button" aria-label="เปิดรายชื่อพนักงาน">▾</button>
+                <div id="schedUserDropdown" class="searchable-dropdown hidden"></div>
+                <select id="schedUserSelect" class="hidden" aria-label="เลือกพนักงาน"></select>
+              </div>
               <input id="schedMonthInput" class="form-input" type="month" aria-label="เลือกเดือน" />
             </div>
             <button id="loadScheduleBtn" class="btn btn-primary btn-block btn-sm" type="button" style="margin-bottom: 10px;">
@@ -291,6 +296,11 @@
             <div class="card-title">
               <span>จัดการพนักงาน · แท็กสิทธิ์ · รายได้ (เฉพาะ Super)</span>
               <button id="reloadUsersBtn" class="btn btn-outline btn-sm" type="button">รีโหลด</button>
+            </div>
+            <div class="searchable-select" id="profileUserCombo" style="margin-bottom: 10px;">
+              <input id="profileUserSearchInput" class="form-input searchable-input" type="text" placeholder="🔍 ค้นหาชื่อพนักงาน (หรือเลือกดูทุกคน)..." autocomplete="off" aria-label="ค้นหาชื่อพนักงานในประวัติบุคคล" />
+              <button id="profileUserToggleBtn" class="searchable-toggle-btn" type="button" aria-label="เปิดรายชื่อพนักงาน">▾</button>
+              <div id="profileUserDropdown" class="searchable-dropdown hidden"></div>
             </div>
             <div id="usersList" class="log-list">
               <div class="empty-state">กำลังโหลดรายชื่อ...</div>
@@ -610,7 +620,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261219v2"></script>
-  <script src="app.js?v=20261219v2"></script>
+  <script src="config.js?v=20261221v1"></script>
+  <script src="app.js?v=20261221v1"></script>
 </body>
 </html>
