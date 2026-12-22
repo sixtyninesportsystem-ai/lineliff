@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221v1" />
+  <link rel="stylesheet" href="styles.css?v=20261222v1" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -158,6 +158,35 @@
           </div>
         </div>
 
+        <!-- ขอทำ OT ด้วยตนเอง (พนักงานส่งไปให้ HR ตรวจสอบ -> HR ส่งต่อ Super อนุมัติ) -->
+        <div class="card">
+          <div class="card-title">
+            <span>⚡ ขอทำ OT (ส่งให้ HR ตรวจสอบ)</span>
+            <button id="toggleUserOtFormBtn" class="btn btn-outline btn-sm" type="button">+ ขอทำ OT</button>
+          </div>
+          <form id="userOtForm" class="shift-box hidden" style="margin-bottom: 10px;">
+            <div class="form-group" style="margin-bottom: 6px;">
+              <label class="form-label" style="font-size: 11px;">วันที่ต้องการทำ OT *</label>
+              <input id="userOtDate" class="form-input" type="date" style="padding: 6px 8px; font-size: 12px;" required />
+            </div>
+            <div class="shift-time-grid">
+              <div class="shift-time-field"><label>เวลาเข้า OT * (00:00–24:00)</label><input id="userOtStart" type="hidden" value="17:00" data-time24="1" /></div>
+              <div class="shift-time-field"><label>เวลาออก OT * (00:00–24:00)</label><input id="userOtEnd" type="hidden" value="19:00" data-time24="1" data-allow24="1" /></div>
+            </div>
+            <div class="form-group" style="margin-bottom: 6px;">
+              <label class="form-label" style="font-size: 11px;">เหตุผล / งานที่ทำ OT *</label>
+              <input id="userOtNote" class="form-input" type="text" style="padding: 6px 8px; font-size: 12px;" placeholder="เช่น งานเร่งช่วยแพ็ค / อยู่เก็บงานต่อ" required />
+            </div>
+            <div class="modal-actions">
+              <button id="userOtCancelBtn" class="btn btn-secondary btn-sm" type="button">ยกเลิก</button>
+              <button id="userOtSubmitBtn" class="btn btn-primary btn-sm" type="submit">ส่งคำขอให้ HR</button>
+            </div>
+          </form>
+          <div id="myOtRequestsList" class="log-list">
+            <div class="empty-state">ยังไม่มีรายการขอทำ OT ของคุณ</div>
+          </div>
+        </div>
+
         <!-- รายการลงเวลาวันนี้ -->
         <div class="card">
           <div class="card-title">
@@ -226,7 +255,7 @@
             <button class="manage-menu-btn active" data-panel="panelEmployees" id="menuEmployees" type="button">👥 ประวัติพนักงาน</button>
             <button class="manage-menu-btn" data-panel="panelHistory" id="menuHistory" type="button">📋 ประวัติบันทึกเวลา</button>
             <button class="manage-menu-btn" data-panel="panelRetro" id="menuRetro" type="button">⏪ บันทึกเวลาย้อนหลัง</button>
-            <button class="manage-menu-btn" data-panel="panelOt" id="menuOt" type="button">⚡ เปิด OT</button>
+            <button class="manage-menu-btn" data-panel="panelOt" id="menuOt" type="button">⚡ เปิด OT <span id="menuOtBadge" class="badge-count hidden">0</span></button>
             <button class="manage-menu-btn hidden" data-panel="panelApprovals" id="menuApprovals" type="button">✅ รายการรออนุมัติ <span id="menuApprovalBadge" class="badge-count hidden">0</span></button>
             <button class="manage-menu-btn hidden" data-panel="panelPayroll" id="menuPayroll" type="button">💰 รายการจ่ายเงิน(สรุป)</button>
           </div>
@@ -452,7 +481,8 @@
             <span>รายการเปิด OT</span>
             <select id="otStatusFilter" class="form-select" style="width: auto; padding: 4px 8px; font-size: 12px;">
               <option value="">ทุกสถานะ</option>
-              <option value="รออนุมัติ">รออนุมัติ</option>
+              <option value="รอ HR ตรวจสอบ">รอ HR ตรวจสอบ</option>
+              <option value="รออนุมัติ">รออนุมัติ (รอ Super)</option>
               <option value="อนุมัติแล้ว">อนุมัติแล้ว</option>
               <option value="ไม่อนุมัติ">ไม่อนุมัติ</option>
             </select>
@@ -620,7 +650,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261221v1"></script>
-  <script src="app.js?v=20261221v1"></script>
+  <script src="config.js?v=20261222v1"></script>
+  <script src="app.js?v=20261222v1"></script>
 </body>
 </html>

@@ -45,7 +45,9 @@
     pendingActionType: null,
     todayLogs: [],
     todayPlan: [],
+    myOtRequests: [],
     pendingCount: 0,
+    hrPendingOtCount: 0,
     allLogs: [],
     users: [],
     otMode: 'ปกติ', // 'ปกติ' | 'ย้อนหลัง'
@@ -74,6 +76,9 @@
     gpsStatusText: $('gpsStatusText'), gpsDistanceText: $('gpsDistanceText'),
     refreshGpsBtn: $('refreshGpsBtn'), privilegedGpsNote: $('privilegedGpsNote'),
     scanProgressBadge: $('scanProgressBadge'), sequentialButtonsList: $('sequentialButtonsList'),
+    toggleUserOtFormBtn: $('toggleUserOtFormBtn'), userOtForm: $('userOtForm'), userOtDate: $('userOtDate'),
+    userOtStart: $('userOtStart'), userOtEnd: $('userOtEnd'), userOtNote: $('userOtNote'),
+    userOtCancelBtn: $('userOtCancelBtn'), userOtSubmitBtn: $('userOtSubmitBtn'), myOtRequestsList: $('myOtRequestsList'),
     todayCountBadge: $('todayCountBadge'), todayLogsList: $('todayLogsList'),
 
     tabAttendance: $('tabAttendance'), tabMyDashboard: $('tabMyDashboard'), tabManage: $('tabManage'),
@@ -86,7 +91,7 @@
     myStatIncome: $('myStatIncome'), myDashIncomeBar: $('myDashIncomeBar'), myDashLateInfo: $('myDashLateInfo'), myDashDaysList: $('myDashDaysList'),
 
     menuEmployees: $('menuEmployees'), menuHistory: $('menuHistory'), menuRetro: $('menuRetro'),
-    menuOt: $('menuOt'), menuApprovals: $('menuApprovals'), menuApprovalBadge: $('menuApprovalBadge'), menuPayroll: $('menuPayroll'),
+    menuOt: $('menuOt'), menuOtBadge: $('menuOtBadge'), menuApprovals: $('menuApprovals'), menuApprovalBadge: $('menuApprovalBadge'), menuPayroll: $('menuPayroll'),
     panelEmployees: $('panelEmployees'), panelHistory: $('panelHistory'), panelRetro: $('panelRetro'),
     panelOt: $('panelOt'), panelApprovals: $('panelApprovals'), panelPayroll: $('panelPayroll'),
 
@@ -166,6 +171,7 @@
     el.editSchedDate.value = today;
     el.filterDate.value = today;
     el.retroDateInput.value = today;
+    if (el.userOtDate) el.userOtDate.value = today;
     el.adminDailyDate.value = today;
     el.adminDailyMonth.value = month;
     el.payoutFilterDate.value = '';
@@ -228,7 +234,9 @@
     state.user = res.user;
     state.todayLogs = res.todayLogs || [];
     state.todayPlan = res.todayPlan || [];
+    state.myOtRequests = res.myOtRequests || [];
     state.pendingCount = Number(res.pendingCount || 0);
+    state.hrPendingOtCount = Number(res.hrPendingOtCount || 0);
 
     if (state.user.status === 'pending') {
       el.pendingMessage.textContent = `สวัสดีคุณ ${state.user.name} บัญชีของคุณกำลังรอ Super อนุมัติสิทธิ์เข้าใช้งาน`;
@@ -288,7 +296,13 @@
       el.menuApprovalBadge.classList.add('hidden');
     }
 
+    if (el.menuOtBadge) {
+      el.menuOtBadge.textContent = state.hrPendingOtCount;
+      el.menuOtBadge.classList.toggle('hidden', !isHrOrSuper || state.hrPendingOtCount <= 0);
+    }
+
     renderSequentialButtons();
+    renderMyOtRequests();
     renderTodayLogs();
     populateSettingsForm();
   }
@@ -352,15 +366,16 @@
           ? 'state-active'
           : (isDone ? 'state-done' : (isMissed ? 'state-missed' : (isPendingOt ? 'state-pending-ot' : 'state-locked')));
         const otCls = slot.isOt ? 'is-ot' : '';
+        const pendingOtLabel = slot.timeStatus === 'รอ HR ตรวจสอบ' ? 'รอ HR ตรวจสอบ' : 'รอ Super อนุมัติ';
         const badgeText = isDone
           ? `✓ ${slot.scannedTime} น.`
-          : (isActive ? 'กดบันทึกเวลา' : (isMissed ? '❌ ขาดงาน' : (isPendingOt ? '🔒 รออนุมัติ OT' : 'รอคิว')));
+          : (isActive ? 'กดบันทึกเวลา' : (isMissed ? '❌ ขาดงาน' : (isPendingOt ? `🔒 ${pendingOtLabel}` : 'รอคิว')));
         const subText = isDone
           ? `เวลา ${slot.scheduledTime} น. · ${slot.timeStatus || 'บันทึกแล้ว'}`
           : (isMissed
             ? `เวลา ${slot.scheduledTime} น. · เลยช่วงเวลาแล้ว (ไม่สามารถสแกนย้อนหลังได้)`
             : (isPendingOt
-              ? `เวลา ${slot.scheduledTime} น. · รอ Super อนุมัติ (ยังไม่สามารถกดได้)`
+              ? `เวลา ${slot.scheduledTime} น. · ${pendingOtLabel} (ยังไม่สามารถกดได้)`
               : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`));
 
         return `
@@ -378,6 +393,34 @@
     el.sequentialButtonsList.querySelectorAll('.seq-btn.state-active').forEach((btn) => {
       btn.addEventListener('click', () => handleAttendanceButtonClick(btn.dataset.slotKey));
     });
+  }
+
+  function renderMyOtRequests() {
+    if (!el.myOtRequestsList) return;
+    const list = state.myOtRequests || [];
+    if (!list.length) {
+      el.myOtRequestsList.innerHTML = '<div class="empty-state">ยังไม่มีรายการขอทำ OT ของคุณ</div>';
+      return;
+    }
+    el.myOtRequestsList.innerHTML = list
+      .slice(0, 10)
+      .map((it) => {
+        const stLabel = it.status === 'รออนุมัติ' ? 'รอ Super อนุมัติ' : it.status;
+        return `
+          <div class="approval-card ${it.status === 'รอ HR ตรวจสอบ' ? 'hr-review-card' : ''}">
+            <div class="user-row-top">
+              <div class="log-main">${escapeHtml(it.otSlot)} · ${escapeHtml(it.date)} (${escapeHtml(it.startTime)}–${escapeHtml(it.endTime)} น.)</div>
+              <span class="status-pill ${statusToPillClass(it.status)}">${escapeHtml(stLabel)}</span>
+            </div>
+            <div class="approval-meta">
+              เหตุผล: ${escapeHtml(it.note || '-')}<br/>
+              HR: ${escapeHtml(it.hrName || 'รอตรวจสอบ')} · Super: ${escapeHtml(it.superName || (it.status === 'ไม่อนุมัติ' ? '-' : 'รออนุมัติ'))}
+              ${it.status === 'อนุมัติแล้ว' ? renderSignaturePreviewHtml(it.signatureData) : ''}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
   }
 
   function renderTodayLogs() {
@@ -1251,24 +1294,54 @@
     if (!res.ok) { el.otList.innerHTML = `<div class="empty-state">${escapeHtml(res.error)}</div>`; return; }
 
     const items = res.items || [];
+    const hrPendingCount = items.filter((it) => it.status === 'รอ HR ตรวจสอบ').length;
+    if (!el.otStatusFilter.value && state.otMode === 'ปกติ') {
+      state.hrPendingOtCount = hrPendingCount;
+      if (el.menuOtBadge) {
+        el.menuOtBadge.textContent = hrPendingCount;
+        el.menuOtBadge.classList.toggle('hidden', hrPendingCount <= 0);
+      }
+    }
     if (!items.length) { el.otList.innerHTML = `<div class="empty-state">ยังไม่มีรายการเปิด OT (${escapeHtml(state.otMode)})</div>`; return; }
 
-    el.otList.innerHTML = items
-      .map((it) => `
-        <div class="approval-card">
+    // ดันรายการ "รอ HR ตรวจสอบ" ขึ้นด้านบนสุดเพื่อให้ HR เห็นทันที
+    const sortedItems = [...items].sort((a, b) => (a.status === 'รอ HR ตรวจสอบ' ? -1 : 0) - (b.status === 'รอ HR ตรวจสอบ' ? -1 : 0));
+
+    el.otList.innerHTML = sortedItems
+      .map((it) => {
+        const isHrReview = it.status === 'รอ HR ตรวจสอบ';
+        const stLabel = it.status === 'รออนุมัติ' ? 'รอ Super อนุมัติ' : it.status;
+        return `
+        <div class="approval-card ${isHrReview ? 'hr-review-card' : ''}">
           <div class="user-row-top">
             <div class="log-main">${escapeHtml(it.name)} · ${escapeHtml(it.otSlot)} (${escapeHtml(it.startTime)}–${escapeHtml(it.endTime)} น.)</div>
-            <span class="status-pill ${statusToPillClass(it.status)}">${escapeHtml(it.status)}</span>
+            <span class="status-pill ${statusToPillClass(it.status)}">${escapeHtml(stLabel)}</span>
           </div>
           <div class="approval-meta">
             วันที่: ${escapeHtml(it.date)} (${escapeHtml(it.category)}) · หมายเหตุ: ${escapeHtml(it.note || '-')}<br/>
             ผู้เปิด (HR): ${escapeHtml(it.hrName || '-')} · ผู้อนุมัติ (Super): ${escapeHtml(it.superName || 'รออนุมัติ')}
             ${it.status === 'อนุมัติแล้ว' ? renderSignaturePreviewHtml(it.signatureData) : ''}
           </div>
-          ${it.status === 'รออนุมัติ' ? `<button type="button" class="btn btn-outline btn-sm edit-ot-btn" data-ot='${escapeHtml(JSON.stringify(it))}'>✏️ แก้ไขรายการนี้</button>` : ''}
+          ${isHrReview ? `
+            <div class="modal-actions" style="margin-top:4px;">
+              <button type="button" class="btn btn-danger btn-sm forward-ot-btn" data-id="${escapeHtml(it.otId)}" data-dec="reject">❌ ปฏิเสธ</button>
+              <button type="button" class="btn btn-primary btn-sm forward-ot-btn" data-id="${escapeHtml(it.otId)}" data-dec="forward">📤 ส่งต่อให้ Super</button>
+            </div>
+          ` : ''}
+          ${(it.status === 'รออนุมัติ' || isHrReview) ? `<button type="button" class="btn btn-outline btn-sm edit-ot-btn" data-ot='${escapeHtml(JSON.stringify(it))}'>✏️ แก้ไขรายการนี้</button>` : ''}
         </div>
-      `)
+      `;
+      })
       .join('');
+
+    el.otList.querySelectorAll('.forward-ot-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const r = await apiCall({ action: 'forwardOtToSuper', userId: state.user.userId, otId: btn.dataset.id, decision: btn.dataset.dec });
+        showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
+        await loadOtRequests();
+      });
+    });
 
     el.otList.querySelectorAll('.edit-ot-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1804,6 +1877,37 @@
       if (r.ok) { el.retroNoteInput.value = ''; loadRetroRequests(); }
     });
 
+    // Employee Self-Request OT Form (User -> HR -> Super)
+    if (el.toggleUserOtFormBtn && el.userOtForm) {
+      el.toggleUserOtFormBtn.addEventListener('click', () => {
+        el.userOtForm.classList.toggle('hidden');
+      });
+      el.userOtCancelBtn.addEventListener('click', () => {
+        el.userOtForm.classList.add('hidden');
+        el.userOtNote.value = '';
+      });
+      el.userOtForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el.userOtSubmitBtn.disabled = true;
+        const r = await apiCall({
+          action: 'requestOtByUser',
+          userId: state.user.userId,
+          date: el.userOtDate.value,
+          startTime: el.userOtStart.value,
+          endTime: el.userOtEnd.value,
+          note: el.userOtNote.value.trim()
+        });
+        el.userOtSubmitBtn.disabled = false;
+        showAlert(r.ok ? 'ส่งคำขอ OT สำเร็จ' : 'ไม่สามารถส่งคำขอได้', r.message || r.error, r.ok ? 'success' : 'danger');
+        if (r.ok) {
+          el.userOtNote.value = '';
+          el.userOtForm.classList.add('hidden');
+          if (r.todayPlan) { state.todayPlan = r.todayPlan; renderSequentialButtons(); }
+          if (r.myOtRequests) { state.myOtRequests = r.myOtRequests; renderMyOtRequests(); }
+        }
+      });
+    }
+
     // OT Form (เปิด OT / เปิด OT ย้อนหลัง — รองรับเพิ่มหลายคนพร้อมกัน กดบันทึกรอบเดียว)
     const setOtMode = (m) => {
       state.otMode = m;
@@ -2060,10 +2164,12 @@
 
     switch (p.action) {
       case 'init': {
-        if (!me) return { ok: true, registered: false, user: null, settings: db.settings, todayLogs: [], todayPlan: [] };
+        if (!me) return { ok: true, registered: false, user: null, settings: db.settings, todayLogs: [], todayPlan: [], myOtRequests: [] };
         const todayLogs = db.logs.filter((l) => l.userId === me.userId && l.timestamp.startsWith(today));
         const pendingCount = db.users.filter((u) => u.status === 'pending').length + db.otRequests.filter((o) => o.status === 'รออนุมัติ').length + db.retroRequests.filter((r) => r.status === 'รออนุมัติ').length;
-        return { ok: true, registered: true, user: me, settings: db.settings, todayLogs, todayPlan: buildDemoTodayPlan(db, me, today), pendingCount };
+        const hrPendingOtCount = db.otRequests.filter((o) => o.status === 'รอ HR ตรวจสอบ').length;
+        const myOtRequests = db.otRequests.filter((o) => o.userId === me.userId);
+        return { ok: true, registered: true, user: me, settings: db.settings, todayLogs, todayPlan: buildDemoTodayPlan(db, me, today), myOtRequests, pendingCount, hrPendingOtCount };
       }
       case 'checkin': {
         const plan = buildDemoTodayPlan(db, me, today);
@@ -2087,6 +2193,22 @@
         return { ok: true, message: 'บันทึกตารางงานเรียบร้อยแล้ว' };
       }
       case 'getOtRequests': return { ok: true, items: db.otRequests.filter((o) => (!p.category || o.category === p.category) && (!p.status || o.status === p.status)) };
+      case 'getMyOtRequests': return { ok: true, items: db.otRequests.filter((o) => o.userId === me.userId) };
+      case 'requestOtByUser': {
+        const rec = { otId: 'OT' + Date.now().toString().slice(-6), category: 'ปกติ', userId: me.userId, name: me.name, date: p.date, otSlot: 'OT-1', startTime: p.startTime, endTime: p.endTime, note: p.note, status: 'รอ HR ตรวจสอบ', hrName: 'พนักงานขอเอง', superName: '' };
+        db.otRequests.unshift(rec);
+        saveDemoDb(db);
+        return { ok: true, message: 'ส่งคำขอทำ OT ไปยัง HR เรียบร้อยแล้ว', todayPlan: buildDemoTodayPlan(db, me, today), myOtRequests: db.otRequests.filter((o) => o.userId === me.userId) };
+      }
+      case 'forwardOtToSuper': {
+        const o = db.otRequests.find((x) => x.otId === p.otId);
+        if (o && o.status === 'รอ HR ตรวจสอบ') {
+          o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'รออนุมัติ';
+          o.hrName = me.name + ' (ส่งต่อจากพนักงาน)';
+          saveDemoDb(db);
+        }
+        return { ok: true, message: p.decision === 'reject' ? 'ปฏิเสธคำขอ OT แล้ว' : 'ส่งต่อคำขอ OT ให้ Super อนุมัติแล้ว' };
+      }
       case 'saveOtRequest': {
         const t = db.users.find((u) => u.userId === p.targetUserId);
         const rec = { otId: 'OT' + Date.now().toString().slice(-6), category: p.category, userId: t.userId, name: t.name, date: p.date, otSlot: 'OT-1', startTime: p.startTime, endTime: p.endTime, note: p.note, status: me.role === 'Super' ? 'อนุมัติแล้ว' : 'รออนุมัติ', hrName: me.name, superName: me.role === 'Super' ? me.name : '' };
@@ -2212,7 +2334,7 @@
 
   function getRoleLabel(role) { return role === 'Super' ? 'Super' : (role === 'HR' ? 'HR' : 'พนักงานทั่วไป'); }
   function getRoleClass(role) { return role === 'Super' ? 'role-admin' : (role === 'HR' ? 'role-hr' : 'role-user'); }
-  function statusToPillClass(st) { return st === 'อนุมัติแล้ว' ? 'approved' : (st === 'ไม่อนุมัติ' ? 'disabled' : 'pending'); }
+  function statusToPillClass(st) { return st === 'อนุมัติแล้ว' ? 'approved' : (st === 'ไม่อนุมัติ' ? 'disabled' : (st === 'รอ HR ตรวจสอบ' ? 'hr-review' : 'pending')); }
   function formatShiftSummary(u) { return `${u.shiftStart || '08:00'}-${u.breakStart || '12:00'}, ${u.breakEnd || '13:00'}-${u.shiftEnd || '17:00'}`; }
   function formatPeriodLabel(mode, period) {
     if (mode === 'half1') return `งวด 1 (1–15) เดือน ${period}`;

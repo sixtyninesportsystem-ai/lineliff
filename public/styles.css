@@ -1705,6 +1705,16 @@ body {
   color: var(--text-muted);
 }
 
+.approval-card.hr-review-card {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.status-pill.hr-review {
+  background: #fef3c7;
+  color: #b45309;
+}
+
 .batch-approve-bar {
   background: #f5f3ff;
   border: 1.5px solid #c4b5fd;
