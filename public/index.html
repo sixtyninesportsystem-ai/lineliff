@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261222v2" />
+  <link rel="stylesheet" href="styles.css?v=20261222v3" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -37,7 +37,8 @@
     <!-- หน้าโหลด -->
     <section id="loadingView" class="fullscreen-center">
       <div class="spinner"></div>
-      <div id="loadingText" style="font-weight: 600; color: #334155;">กำลังเชื่อมต่อ LINE LIFF...</div>
+      <div id="loadingText" style="font-weight: 600; color: #334155; white-space: pre-line; max-width: 320px;">กำลังเชื่อมต่อ LINE LIFF...</div>
+      <button id="loadingRetryBtn" class="btn btn-primary btn-sm hidden" type="button" style="margin-top: 8px;">🔄 ลองเชื่อมต่อใหม่</button>
     </section>
 
     <!-- หน้าลงทะเบียนพนักงานใหม่ -->
@@ -650,7 +651,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261222v2"></script>
-  <script src="app.js?v=20261222v2"></script>
+  <script src="config.js?v=20261222v3"></script>
+  <script src="app.js?v=20261222v3"></script>
 </body>
 </html>

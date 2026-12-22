@@ -62,7 +62,7 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     demoBar: $('demoBar'), demoRoleSelect: $('demoRoleSelect'), demoGpsSelect: $('demoGpsSelect'),
-    loadingView: $('loadingView'), loadingText: $('loadingText'),
+    loadingView: $('loadingView'), loadingText: $('loadingText'), loadingRetryBtn: $('loadingRetryBtn'),
     registerView: $('registerView'), pendingView: $('pendingView'), mainApp: $('mainApp'),
     regAvatar: $('regAvatar'), registerForm: $('registerForm'), regName: $('regName'),
     regDept: $('regDept'), regBank: $('regBank'), regBankAccount: $('regBankAccount'), regSubmitBtn: $('regSubmitBtn'),
@@ -178,6 +178,7 @@
   }
 
   async function initLiveLiffSession() {
+    if (el.loadingRetryBtn) el.loadingRetryBtn.classList.add('hidden');
     showView('loading', 'กำลังเชื่อมต่อ LINE LIFF...');
     try {
       await liff.init({ liffId: CONFIG.LIFF_ID });
@@ -185,6 +186,7 @@
         liff.login();
         return;
       }
+      try { sessionStorage.removeItem('liff_id_token_retried'); } catch (_) {}
       const profile = await liff.getProfile();
       state.lineProfile = {
         userId: profile.userId,
@@ -193,7 +195,37 @@
       };
       await loadUserAndAppState();
     } catch (err) {
-      showView('loading', 'เชื่อมต่อ LINE LIFF ไม่สำเร็จ: ' + (err.message || err));
+      const msg = String((err && err.message) || err || '');
+      const isTokenExpErr = msg.includes('ID_TOKEN') || msg.includes('"exp"') || msg.toLowerCase().includes('expired');
+
+      if (isTokenExpErr && typeof liff !== 'undefined') {
+        let lastRetry = 0;
+        try { lastRetry = Number(sessionStorage.getItem('liff_id_token_retried') || 0); } catch (_) {}
+        if (!lastRetry || (Date.now() - lastRetry) > 120000) {
+          try { sessionStorage.setItem('liff_id_token_retried', String(Date.now())); } catch (_) {}
+          showView('loading', 'เซสชัน LINE หมดอายุ กำลังเชื่อมต่อใหม่อัตโนมัติ...');
+          try { if (liff.isLoggedIn()) liff.logout(); } catch (_) {}
+          try {
+            liff.login({ redirectUri: window.location.href });
+            return;
+          } catch (_) {}
+        }
+        showView(
+          'loading',
+          'เชื่อมต่อ LINE ไม่สำเร็จ (เซสชันหมดอายุหรือเวลาในมือถือไม่ตรง)\n\nกรุณากด "ลองเชื่อมต่อใหม่" หรือเปิด "ตั้งเวลาอัตโนมัติ" ในตั้งค่ามือถือ'
+        );
+      } else {
+        showView('loading', 'เชื่อมต่อ LINE LIFF ไม่สำเร็จ: ' + msg);
+      }
+
+      if (el.loadingRetryBtn) {
+        el.loadingRetryBtn.classList.remove('hidden');
+        el.loadingRetryBtn.onclick = () => {
+          try { sessionStorage.removeItem('liff_id_token_retried'); } catch (_) {}
+          try { if (typeof liff !== 'undefined' && liff.isLoggedIn()) liff.logout(); } catch (_) {}
+          window.location.reload();
+        };
+      }
     }
   }
 
