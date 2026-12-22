@@ -74,7 +74,7 @@
     liveClock: $('liveClock'), liveDate: $('liveDate'),
     gpsRadiusLabel: $('gpsRadiusLabel'), gpsStatusBox: $('gpsStatusBox'), gpsIcon: $('gpsIcon'),
     gpsStatusText: $('gpsStatusText'), gpsDistanceText: $('gpsDistanceText'),
-    refreshGpsBtn: $('refreshGpsBtn'), privilegedGpsNote: $('privilegedGpsNote'),
+    refreshGpsBtn: $('refreshGpsBtn'), requestGpsPermBtn: $('requestGpsPermBtn'), privilegedGpsNote: $('privilegedGpsNote'),
     scanProgressBadge: $('scanProgressBadge'), sequentialButtonsList: $('sequentialButtonsList'),
     toggleUserOtFormBtn: $('toggleUserOtFormBtn'), userOtForm: $('userOtForm'), userOtDate: $('userOtDate'),
     userOtStart: $('userOtStart'), userOtEnd: $('userOtEnd'), userOtNote: $('userOtNote'),
@@ -533,6 +533,33 @@
       el.gpsStatusText.textContent = 'ไม่สามารถระบุตำแหน่งได้';
       el.gpsDistanceText.textContent = err.message;
       return state.gps;
+    }
+  }
+
+  async function requestGpsPermission() {
+    if (el.requestGpsPermBtn) {
+      el.requestGpsPermBtn.disabled = true;
+      el.requestGpsPermBtn.textContent = 'กำลังขอสิทธิ์...';
+    }
+    try {
+      const gpsRes = await checkGpsStatus();
+      if (!gpsRes.error) {
+        const statusMsg = gpsRes.inArea
+          ? `อยู่ในพื้นที่ (ห่าง ${gpsRes.distance} เมตร)`
+          : `อยู่นอกพื้นที่ (ห่าง ${gpsRes.distance} เมตร)`;
+        showAlert('เปิดตำแหน่ง GPS สำเร็จ', `ระบบสามารถอ่านพิกัดของคุณได้แล้ว\n${statusMsg}`, 'success');
+      } else {
+        showAlert(
+          'ยังไม่ได้อนุญาตตำแหน่ง GPS',
+          `${gpsRes.error}\n\nวิธีเปิดสิทธิ์ GPS บนมือถือ:\n• iPhone: การตั้งค่า → LINE → ตำแหน่งที่ตั้ง → เลือก "ในระหว่างใช้แอป"\n• Android: การตั้งค่า → แอป → LINE → การอนุญาต → ตำแหน่ง → อนุญาตขณะใช้แอป (และเปิด GPS ในเครื่อง)\n\nเปิดเสร็จแล้วกดปุ่ม "รีเฟรช" อีกครั้งครับ`,
+          'danger'
+        );
+      }
+    } finally {
+      if (el.requestGpsPermBtn) {
+        el.requestGpsPermBtn.disabled = false;
+        el.requestGpsPermBtn.textContent = '📍 เปิด GPS';
+      }
     }
   }
 
@@ -1792,6 +1819,9 @@
 
     el.recheckStatusBtn.addEventListener('click', loadUserAndAppState);
     el.refreshGpsBtn.addEventListener('click', checkGpsStatus);
+    if (el.requestGpsPermBtn) {
+      el.requestGpsPermBtn.addEventListener('click', requestGpsPermission);
+    }
     el.confirmCancelBtn.addEventListener('click', () => { state.pendingActionType = null; el.confirmModal.classList.add('hidden'); });
     el.confirmOkBtn.addEventListener('click', handleConfirmSubmit);
     el.alertCloseBtn.addEventListener('click', () => el.alertModal.classList.add('hidden'));

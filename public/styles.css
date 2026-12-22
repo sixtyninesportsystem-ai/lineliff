@@ -329,6 +329,30 @@ body {
   border-radius: 10px;
 }
 
+.gps-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.btn-gps-perm {
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #047857;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-gps-perm:active {
+  transform: scale(0.96);
+}
+
 .btn-refresh-gps {
   background: #ffffff;
   border: 1px solid var(--border);
