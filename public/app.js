@@ -495,16 +495,46 @@
         reject(new Error('อุปกรณ์นี้ไม่รองรับ GPS'));
         return;
       }
+
+      const formatGeoErr = (err) => {
+        const code = err && err.code;
+        if (code === 1) return { code: 1, message: 'ไม่ได้รับอนุญาตตำแหน่ง (Code 1: Permission Denied)' };
+        if (code === 2) return { code: 2, message: 'ไม่พบสัญญาณ GPS (Code 2: Position Unavailable)' };
+        if (code === 3) return { code: 3, message: 'หมดเวลาค้นหาพิกัด GPS (Code 3: Timeout)' };
+        return { code: 0, message: 'ไม่สามารถดึงพิกัด GPS ได้' };
+      };
+
+      const onSuccess = (pos) => resolve({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: Math.round(pos.coords.accuracy || 0)
+      });
+
+      // รอบที่ 1: ขอพิกัดความแม่นยำสูง (รองรับ cache 15 วิ เพื่อให้ iOS ตอบไวขึ้น)
       navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+        onSuccess,
         (err) => {
-          let msg = 'ไม่สามารถดึงพิกัด GPS ได้';
-          if (err.code === 1) msg = 'กรุณาอนุญาตการเข้าถึงตำแหน่ง (Location)';
-          if (err.code === 2) msg = 'ไม่พบสัญญาณ GPS';
-          if (err.code === 3) msg = 'หมดเวลาในการค้นหาพิกัด GPS';
-          reject(new Error(msg));
+          // ถ้าปฏิเสธสิทธิ์ (code 1) ไม่ต้องลองซ้ำ
+          if (err && err.code === 1) {
+            const info = formatGeoErr(err);
+            const e = new Error(info.message);
+            e.geoCode = 1;
+            reject(e);
+            return;
+          }
+          // ถ้าสัญญาณไม่นิ่งหรือหมดเวลา (code 2/3 — พบบ่อยบน iOS ในอาคาร) ให้ลองโหมดมาตรฐาน (Wi-Fi/Cellular) อัตโนมัติ
+          navigator.geolocation.getCurrentPosition(
+            onSuccess,
+            (err2) => {
+              const info = formatGeoErr(err2 || err);
+              const e = new Error(info.message);
+              e.geoCode = info.code;
+              reject(e);
+            },
+            { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+          );
         },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
       );
     });
   }
@@ -519,7 +549,7 @@
       const coords = await getCurrentCoordinates();
       const distance = Math.round(calculateDistanceMeters(coords.latitude, coords.longitude, Number(state.settings.latitude), Number(state.settings.longitude)));
       const inArea = distance <= Number(state.settings.radiusMeters);
-      state.gps = { latitude: coords.latitude, longitude: coords.longitude, distance, inArea, error: null };
+      state.gps = { latitude: coords.latitude, longitude: coords.longitude, distance, inArea, error: null, geoCode: 0 };
 
       el.gpsStatusBox.className = 'gps-status-box ' + (inArea ? 'in-area' : 'out-area');
       el.gpsIcon.textContent = inArea ? '✅' : '🚫';
@@ -527,7 +557,7 @@
       el.gpsDistanceText.textContent = `ห่างจาก${state.settings.locationName} ${distance} เมตร (${inArea ? 'ไม่เกิน' : 'เกิน'} ${state.settings.radiusMeters} ม.)`;
       return state.gps;
     } catch (err) {
-      state.gps = { latitude: null, longitude: null, distance: null, inArea: false, error: err.message };
+      state.gps = { latitude: null, longitude: null, distance: null, inArea: false, error: err.message, geoCode: err.geoCode || 0 };
       el.gpsStatusBox.className = 'gps-status-box out-area';
       el.gpsIcon.textContent = '⚠️';
       el.gpsStatusText.textContent = 'ไม่สามารถระบุตำแหน่งได้';
@@ -549,9 +579,12 @@
           : `อยู่นอกพื้นที่ (ห่าง ${gpsRes.distance} เมตร)`;
         showAlert('เปิดตำแหน่ง GPS สำเร็จ', `ระบบสามารถอ่านพิกัดของคุณได้แล้ว\n${statusMsg}`, 'success');
       } else {
+        const iosTip = gpsRes.geoCode === 1
+          ? '• iPhone (iOS): ไปที่ การตั้งค่า → ความเป็นส่วนตัวฯ → บริการหาตำแหน่งที่ตั้ง → เปิด ON → เลือก LINE → "ในระหว่างใช้แอป" + เปิด "ตำแหน่งที่ตั้งจริง"\n• สำคัญสำหรับ iPhone: ถ้าเคยกดไม่อนุญาตมาก่อน ให้ปัดปิดแอป LINE ทิ้งแล้วเปิดใหม่ ระบบถึงจะเด้งถามสิทธิ์อีกครั้ง'
+          : '• iPhone (iOS): ลองเปิด Wi-Fi ทิ้งไว้ (ช่วยให้จับพิกัดในอาคารได้แม่นขึ้น) แล้วกด "รีเฟรช" อีกครั้ง';
         showAlert(
-          'ยังไม่ได้อนุญาตตำแหน่ง GPS',
-          `${gpsRes.error}\n\nวิธีเปิดสิทธิ์ GPS บนมือถือ:\n• iPhone: การตั้งค่า → LINE → ตำแหน่งที่ตั้ง → เลือก "ในระหว่างใช้แอป"\n• Android: การตั้งค่า → แอป → LINE → การอนุญาต → ตำแหน่ง → อนุญาตขณะใช้แอป (และเปิด GPS ในเครื่อง)\n\nเปิดเสร็จแล้วกดปุ่ม "รีเฟรช" อีกครั้งครับ`,
+          'ยังดึงตำแหน่ง GPS ไม่ได้',
+          `${gpsRes.error}\n\n${iosTip}\n• Android: การตั้งค่า → แอป → LINE → การอนุญาต → ตำแหน่ง → อนุญาตขณะใช้แอป (และเปิด GPS ในเครื่อง)`,
           'danger'
         );
       }
