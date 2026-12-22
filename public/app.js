@@ -298,7 +298,7 @@
 
     if (el.menuOtBadge) {
       el.menuOtBadge.textContent = state.hrPendingOtCount;
-      el.menuOtBadge.classList.toggle('hidden', !isHrOrSuper || state.hrPendingOtCount <= 0);
+      el.menuOtBadge.classList.toggle('hidden', !isPrivileged || state.hrPendingOtCount <= 0);
     }
 
     renderSequentialButtons();
