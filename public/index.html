@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261222v5" />
+  <link rel="stylesheet" href="styles.css?v=20261223v1" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -340,29 +340,50 @@
             </div>
           </div>
 
-          <!-- 1C: ตั้งค่าพิกัด GPS (เฉพาะ Super) -->
+          <!-- 1C: ตั้งค่าพิกัด GPS หลายจุด (Multi-Location — เฉพาะ Super) -->
           <div id="empGpsSection" class="hidden">
-            <form id="settingsForm">
-              <div class="form-group">
-                <label class="form-label" for="setLocationName">ชื่อสถานที่ / โรงงาน</label>
-                <input id="setLocationName" class="form-input" type="text" required />
+            <div class="card-title" style="margin-bottom: 8px;">
+              <span>📍 จุดเช็กอินทั้งหมด (Multi-Location)</span>
+              <button id="resetLocFormBtn" class="btn btn-outline btn-sm" type="button">+ เพิ่มจุดใหม่</button>
+            </div>
+            <div id="locationsList" class="log-list" style="margin-bottom: 12px;">
+              <div class="empty-state">กำลังโหลดจุดเช็กอิน...</div>
+            </div>
+
+            <form id="settingsForm" class="shift-box">
+              <input type="hidden" id="setLocId" value="" />
+              <div class="shift-box-label" id="locFormTitle" style="color: #0f766e;">➕ เพิ่มจุดเช็กอินใหม่</div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label class="form-label" for="setLocationName">ชื่อสถานที่ (เช่น โรงงานปูคา / บ้านเจ้านาย / สาขา 2)</label>
+                <input id="setLocationName" class="form-input" type="text" placeholder="ระบุชื่อสถานที่..." required />
               </div>
-              <div class="form-group">
-                <label class="form-label" for="setLat">ละติจูด (Latitude)</label>
-                <input id="setLat" class="form-input" type="number" step="0.000001" required />
+              <div class="filter-row" style="margin-bottom: 8px;">
+                <div>
+                  <label class="form-label" for="setLat">ละติจูด (Latitude)</label>
+                  <input id="setLat" class="form-input" type="number" step="0.000001" required />
+                </div>
+                <div>
+                  <label class="form-label" for="setLng">ลองจิจูด (Longitude)</label>
+                  <input id="setLng" class="form-input" type="number" step="0.000001" required />
+                </div>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="setLng">ลองจิจูด (Longitude)</label>
-                <input id="setLng" class="form-input" type="number" step="0.000001" required />
+              <div class="filter-row" style="margin-bottom: 8px;">
+                <div>
+                  <label class="form-label" for="setRadius">รัศมีที่อนุญาต (เมตร)</label>
+                  <input id="setRadius" class="form-input" type="number" min="10" max="5000" value="100" required />
+                </div>
+                <div>
+                  <label class="form-label" for="setLocStatus">สถานะจุดเช็กอิน</label>
+                  <select id="setLocStatus" class="form-select">
+                    <option value="active">เปิดใช้งาน</option>
+                    <option value="inactive">ปิดชั่วคราว</option>
+                  </select>
+                </div>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="setRadius">รัศมีที่อนุญาต (เมตร)</label>
-                <input id="setRadius" class="form-input" type="number" min="10" max="5000" required />
-              </div>
-              <button id="useCurrentGpsBtn" type="button" class="btn btn-outline btn-block" style="margin-bottom: 10px;">
+              <button id="useCurrentGpsBtn" type="button" class="btn btn-outline btn-block btn-sm" style="margin-bottom: 8px;">
                 📍 ดึงพิกัด GPS ปัจจุบันมาใส่
               </button>
-              <button id="saveSettingsBtn" type="submit" class="btn btn-primary btn-block">บันทึกการตั้งค่าพิกัด</button>
+              <button id="saveSettingsBtn" type="submit" class="btn btn-primary btn-block">บันทึกจุดเช็กอิน</button>
             </form>
           </div>
         </section>
@@ -654,7 +675,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261222v5"></script>
-  <script src="app.js?v=20261222v5"></script>
+  <script src="config.js?v=20261223v1"></script>
+  <script src="app.js?v=20261223v1"></script>
 </body>
 </html>

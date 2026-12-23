@@ -42,6 +42,8 @@
       radiusMeters: 100
     }, CONFIG.DEFAULT_FACTORY || {}),
     gps: { latitude: null, longitude: null, distance: null, inArea: false, error: null },
+    allowedLocations: [],
+    locations: [],
     pendingActionType: null,
     todayLogs: [],
     todayPlan: [],
@@ -106,8 +108,11 @@
     schedFloatingNav: $('schedFloatingNav'), schedTopScroll: $('schedTopScroll'), schedTopScrollInner: $('schedTopScrollInner'),
     schedScrollLeftBtn: $('schedScrollLeftBtn'), schedScrollRightBtn: $('schedScrollRightBtn'),
     reloadUsersBtn: $('reloadUsersBtn'), usersList: $('usersList'),
-    settingsForm: $('settingsForm'), setLocationName: $('setLocationName'), setLat: $('setLat'),
-    setLng: $('setLng'), setRadius: $('setRadius'), useCurrentGpsBtn: $('useCurrentGpsBtn'), saveSettingsBtn: $('saveSettingsBtn'),
+    settingsForm: $('settingsForm'), setLocId: $('setLocId'), locFormTitle: $('locFormTitle'),
+    resetLocFormBtn: $('resetLocFormBtn'), locationsList: $('locationsList'),
+    setLocationName: $('setLocationName'), setLat: $('setLat'),
+    setLng: $('setLng'), setRadius: $('setRadius'), setLocStatus: $('setLocStatus'),
+    useCurrentGpsBtn: $('useCurrentGpsBtn'), saveSettingsBtn: $('saveSettingsBtn'),
 
     filterDate: $('filterDate'), filterSearch: $('filterSearch'), filterType: $('filterType'),
     filterStatus: $('filterStatus'), applyFilterBtn: $('applyFilterBtn'), exportCsvBtn: $('exportCsvBtn'), allLogsList: $('allLogsList'),
@@ -252,6 +257,18 @@
     }
 
     if (res.settings) state.settings = res.settings;
+    if (res.allowedLocations && res.allowedLocations.length) {
+      state.allowedLocations = res.allowedLocations;
+    } else {
+      state.allowedLocations = [{
+        locId: 'LOC-001',
+        name: state.settings.locationName || 'โรงงานปูคา',
+        latitude: Number(state.settings.latitude),
+        longitude: Number(state.settings.longitude),
+        radiusMeters: Number(state.settings.radiusMeters || 100)
+      }];
+    }
+    if (res.locations) state.locations = res.locations;
 
     if (!res.registered || !res.user) {
       el.regAvatar.src = state.lineProfile.pictureUrl;
@@ -303,7 +320,10 @@
     el.userRoleTag.className = `role-tag ${getRoleClass(u.role)}`;
     el.userDeptDisplay.textContent = `แผนก: ${u.department || '-'}`;
     el.userShiftDisplay.textContent = `กะเริ่มต้น: ${formatShiftSummary(u)}`;
-    el.gpsRadiusLabel.textContent = `รัศมีไม่เกิน ${state.settings.radiusMeters} เมตร`;
+    const myLocs = state.allowedLocations || [];
+    el.gpsRadiusLabel.textContent = myLocs.length > 1
+      ? `อนุญาต ${myLocs.length} จุดเช็กอิน`
+      : `รัศมีไม่เกิน ${(myLocs[0] && myLocs[0].radiusMeters) || state.settings.radiusMeters} เมตร`;
 
     // แถบเมนูด้านล่าง
     el.navManage.classList.toggle('hidden', !isPrivileged);
@@ -547,14 +567,36 @@
 
     try {
       const coords = await getCurrentCoordinates();
-      const distance = Math.round(calculateDistanceMeters(coords.latitude, coords.longitude, Number(state.settings.latitude), Number(state.settings.longitude)));
-      const inArea = distance <= Number(state.settings.radiusMeters);
-      state.gps = { latitude: coords.latitude, longitude: coords.longitude, distance, inArea, error: null, geoCode: 0 };
+      const locs = (state.allowedLocations && state.allowedLocations.length)
+        ? state.allowedLocations
+        : [{ locId: 'LOC-001', name: state.settings.locationName || 'โรงงานปูคา', latitude: Number(state.settings.latitude), longitude: Number(state.settings.longitude), radiusMeters: Number(state.settings.radiusMeters || 100) }];
+
+      let nearest = locs[0];
+      let nearestDist = Infinity;
+      let matched = null;
+      let matchedDist = Infinity;
+      locs.forEach((loc) => {
+        const d = Math.round(calculateDistanceMeters(coords.latitude, coords.longitude, Number(loc.latitude), Number(loc.longitude)));
+        if (d < nearestDist) { nearestDist = d; nearest = loc; }
+        if (d <= Number(loc.radiusMeters || 100) && d < matchedDist) { matchedDist = d; matched = loc; }
+      });
+
+      const inArea = !!matched;
+      const distance = inArea ? matchedDist : nearestDist;
+      const refLoc = inArea ? matched : nearest;
+      state.gps = {
+        latitude: coords.latitude, longitude: coords.longitude,
+        distance, inArea, matchedLocation: refLoc, error: null, geoCode: 0
+      };
 
       el.gpsStatusBox.className = 'gps-status-box ' + (inArea ? 'in-area' : 'out-area');
       el.gpsIcon.textContent = inArea ? '✅' : '🚫';
-      el.gpsStatusText.textContent = inArea ? 'อยู่ในพื้นที่' : 'อยู่นอกพื้นที่';
-      el.gpsDistanceText.textContent = `ห่างจาก${state.settings.locationName} ${distance} เมตร (${inArea ? 'ไม่เกิน' : 'เกิน'} ${state.settings.radiusMeters} ม.)`;
+      el.gpsStatusText.textContent = inArea
+        ? `อยู่ในพื้นที่ (${refLoc.name})`
+        : 'อยู่นอกพื้นที่';
+      el.gpsDistanceText.textContent = inArea
+        ? `ห่างจาก ${refLoc.name} ${distance} เมตร (ไม่เกิน ${refLoc.radiusMeters} ม.)`
+        : `ใกล้สุด: ${refLoc.name} ${distance} เมตร (เกิน ${refLoc.radiusMeters} ม.${locs.length > 1 ? ' · อนุญาต ' + locs.length + ' จุด' : ''})`;
       return state.gps;
     } catch (err) {
       state.gps = { latitude: null, longitude: null, distance: null, inArea: false, error: err.message, geoCode: err.geoCode || 0 };
@@ -889,11 +931,18 @@
 
   async function loadUsersList() {
     el.usersList.innerHTML = '<div class="empty-state">กำลังโหลดรายชื่อพนักงาน...</div>';
-    const res = await apiCall({ action: 'getUsers', userId: state.user.userId });
+    const [res, locRes] = await Promise.all([
+      apiCall({ action: 'getUsers', userId: state.user.userId }),
+      state.locations && state.locations.length
+        ? Promise.resolve({ ok: true, locations: state.locations })
+        : apiCall({ action: 'getLocations', userId: state.user.userId })
+    ]);
     if (!res.ok) {
       el.usersList.innerHTML = `<div class="empty-state">${escapeHtml(res.error || 'โหลดไม่สำเร็จ')}</div>`;
       return;
     }
+    if (locRes && locRes.ok && locRes.locations) state.locations = locRes.locations;
+    const activeLocs = (state.locations || []).filter((l) => l.status !== 'inactive');
     state.users = res.users || [];
     populateEmployeeDropdowns();
 
@@ -957,6 +1006,17 @@
               </div>
             </div>
 
+            <div class="payroll-box" style="background:#f0fdfa; border-color:#99f6e4;">
+              <div class="payroll-box-label" style="color:#0f766e;">📍 จุดเช็กอินที่อนุญาต (Multi-Location)</div>
+              <div class="loc-check-list">
+                ${(activeLocs.length ? activeLocs : [{ locId: 'LOC-001', name: state.settings.locationName || 'โรงงานปูคา' }]).map((loc) => {
+                  const userLocIds = String(u.allowedLocations || '').split(',').map((s) => s.trim()).filter(Boolean);
+                  const checked = userLocIds.length ? userLocIds.includes(loc.locId) : loc.locId === 'LOC-001';
+                  return `<label class="loc-check-item"><input type="checkbox" class="user-loc-chk" value="${escapeHtml(loc.locId)}" ${checked ? 'checked' : ''} /><span>${escapeHtml(loc.name)}</span></label>`;
+                }).join('')}
+              </div>
+            </div>
+
             <button class="btn btn-primary btn-sm btn-block save-user-btn" type="button">บันทึกข้อมูลพนักงาน</button>
           </div>
         `;
@@ -970,6 +1030,12 @@
         const bankAccount = cleanBankAccount(row.querySelector('.bank-account-input').value);
         const bankErr = validateBankInput(bankName, bankAccount);
         if (bankErr) { showAlert('บัญชีธนาคารไม่ถูกต้อง', bankErr, 'danger'); return; }
+
+        const checkedLocs = Array.from(row.querySelectorAll('.user-loc-chk:checked')).map((c) => c.value);
+        if (!checkedLocs.length) {
+          showAlert('กรุณาเลือกจุดเช็กอิน', 'ต้องเลือกจุดเช็กอินอย่างน้อย 1 จุด', 'danger');
+          return;
+        }
 
         btn.disabled = true;
         btn.textContent = 'กำลังบันทึก...';
@@ -985,7 +1051,8 @@
           basePay: Number(row.querySelector('.base-pay-input').value) || 0,
           extraPay: Number(row.querySelector('.extra-pay-input').value) || 0,
           otRate: Number(row.querySelector('.ot-rate-input').value) || 0,
-          bankName, bankAccount
+          bankName, bankAccount,
+          allowedLocations: checkedLocs.join(',')
         });
         btn.disabled = false;
         btn.textContent = 'บันทึกข้อมูลพนักงาน';
@@ -1885,7 +1952,7 @@
     };
     el.empTabScheduleBtn.addEventListener('click', () => { setEmpSub('sched'); loadScheduleTable(); });
     el.empTabProfileBtn.addEventListener('click', () => { setEmpSub('profile'); loadUsersList(); });
-    el.empTabGpsBtn.addEventListener('click', () => { setEmpSub('gps'); populateSettingsForm(); });
+    el.empTabGpsBtn.addEventListener('click', () => { setEmpSub('gps'); loadLocationsPanel(); });
 
     el.loadScheduleBtn.addEventListener('click', loadScheduleTable);
     el.schedUserSelect.addEventListener('change', loadScheduleTable);
@@ -1927,7 +1994,10 @@
 
     el.reloadUsersBtn.addEventListener('click', loadUsersList);
 
-    // GPS Settings
+    // Multi-Location GPS Settings (Super)
+    if (el.resetLocFormBtn) {
+      el.resetLocFormBtn.addEventListener('click', () => resetLocationForm());
+    }
     el.useCurrentGpsBtn.addEventListener('click', async () => {
       try {
         const c = await getCurrentCoordinates();
@@ -1937,13 +2007,24 @@
     });
     el.settingsForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      el.saveSettingsBtn.disabled = true;
       const r = await apiCall({
-        action: 'updateSettings', userId: state.user.userId,
-        locationName: el.setLocationName.value.trim(), latitude: Number(el.setLat.value),
-        longitude: Number(el.setLng.value), radiusMeters: Number(el.setRadius.value)
+        action: 'saveLocation',
+        userId: state.user.userId,
+        locId: el.setLocId ? el.setLocId.value.trim() : '',
+        name: el.setLocationName.value.trim(),
+        latitude: Number(el.setLat.value),
+        longitude: Number(el.setLng.value),
+        radiusMeters: Number(el.setRadius.value),
+        status: el.setLocStatus ? el.setLocStatus.value : 'active'
       });
-      showAlert(r.ok ? 'บันทึกสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
-      if (r.ok && r.settings) state.settings = r.settings;
+      el.saveSettingsBtn.disabled = false;
+      showAlert(r.ok ? 'บันทึกจุดเช็กอินสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
+      if (r.ok && r.locations) {
+        state.locations = r.locations;
+        renderLocationsList();
+        resetLocationForm();
+      }
     });
 
     // History Filters
@@ -2146,10 +2227,71 @@
   }
 
   function populateSettingsForm() {
-    el.setLocationName.value = state.settings.locationName || 'โรงงานปูคา';
-    el.setLat.value = state.settings.latitude;
-    el.setLng.value = state.settings.longitude;
-    el.setRadius.value = state.settings.radiusMeters || 100;
+    resetLocationForm();
+  }
+
+  function resetLocationForm(loc) {
+    if (!el.setLocId) return;
+    if (loc) {
+      el.setLocId.value = loc.locId;
+      el.locFormTitle.textContent = `✏️ แก้ไขจุดเช็กอิน (${loc.locId})`;
+      el.setLocationName.value = loc.name || '';
+      el.setLat.value = loc.latitude;
+      el.setLng.value = loc.longitude;
+      el.setRadius.value = loc.radiusMeters || 100;
+      el.setLocStatus.value = loc.status || 'active';
+      el.setLocStatus.disabled = loc.locId === 'LOC-001';
+      el.saveSettingsBtn.textContent = 'บันทึกการแก้ไขจุดเช็กอิน';
+    } else {
+      el.setLocId.value = '';
+      el.locFormTitle.textContent = '➕ เพิ่มจุดเช็กอินใหม่';
+      el.setLocationName.value = '';
+      el.setLat.value = '';
+      el.setLng.value = '';
+      el.setRadius.value = 100;
+      el.setLocStatus.value = 'active';
+      el.setLocStatus.disabled = false;
+      el.saveSettingsBtn.textContent = 'เพิ่มจุดเช็กอินใหม่';
+    }
+  }
+
+  async function loadLocationsPanel() {
+    if (el.locationsList) el.locationsList.innerHTML = '<div class="empty-state">กำลังโหลดจุดเช็กอิน...</div>';
+    const r = await apiCall({ action: 'getLocations', userId: state.user.userId });
+    if (r.ok && r.locations) state.locations = r.locations;
+    renderLocationsList();
+    resetLocationForm();
+  }
+
+  function renderLocationsList() {
+    if (!el.locationsList) return;
+    const list = state.locations || [];
+    if (!list.length) {
+      el.locationsList.innerHTML = '<div class="empty-state">ยังไม่มีจุดเช็กอิน</div>';
+      return;
+    }
+    el.locationsList.innerHTML = list
+      .map((loc) => `
+        <div class="approval-card">
+          <div class="user-row-top">
+            <div class="log-main">📍 ${escapeHtml(loc.name)} <span style="font-size:11px; color:#64748b;">(${escapeHtml(loc.locId)}${loc.locId === 'LOC-001' ? ' · หลัก' : ''})</span></div>
+            <span class="status-pill ${loc.status === 'inactive' ? 'disabled' : 'approved'}">${loc.status === 'inactive' ? 'ปิดชั่วคราว' : 'เปิดใช้งาน'}</span>
+          </div>
+          <div class="approval-meta">
+            พิกัด: ${escapeHtml(String(loc.latitude))}, ${escapeHtml(String(loc.longitude))} · รัศมี ${escapeHtml(String(loc.radiusMeters))} เมตร
+          </div>
+          <button type="button" class="btn btn-outline btn-sm edit-loc-btn" data-loc='${escapeHtml(JSON.stringify(loc))}'>✏️ แก้ไขจุดนี้</button>
+        </div>
+      `)
+      .join('');
+
+    el.locationsList.querySelectorAll('.edit-loc-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const loc = JSON.parse(btn.dataset.loc);
+        resetLocationForm(loc);
+        el.settingsForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
   }
 
   async function apiCall(payload) {
@@ -2276,6 +2418,21 @@
         return { ok: true, record: rec, todayLogs: db.logs.filter((l) => l.userId === me.userId && l.timestamp.startsWith(today)), todayPlan: buildDemoTodayPlan(db, me, today) };
       }
       case 'getUsers': return { ok: true, users: db.users };
+      case 'getLocations': {
+        if (!db.locations) db.locations = [{ locId: 'LOC-001', name: db.settings.locationName, latitude: db.settings.latitude, longitude: db.settings.longitude, radiusMeters: db.settings.radiusMeters, status: 'active' }];
+        return { ok: true, locations: db.locations };
+      }
+      case 'saveLocation': {
+        if (!db.locations) db.locations = [{ locId: 'LOC-001', name: db.settings.locationName, latitude: db.settings.latitude, longitude: db.settings.longitude, radiusMeters: db.settings.radiusMeters, status: 'active' }];
+        if (p.locId) {
+          const found = db.locations.find((l) => l.locId === p.locId);
+          if (found) Object.assign(found, { name: p.name, latitude: Number(p.latitude), longitude: Number(p.longitude), radiusMeters: Number(p.radiusMeters), status: p.status || 'active' });
+        } else {
+          db.locations.push({ locId: 'LOC-' + String(db.locations.length + 1).padStart(3, '0'), name: p.name, latitude: Number(p.latitude), longitude: Number(p.longitude), radiusMeters: Number(p.radiusMeters), status: p.status || 'active' });
+        }
+        saveDemoDb(db);
+        return { ok: true, message: 'บันทึกจุดเช็กอินเรียบร้อยแล้ว', locations: db.locations };
+      }
       case 'getLogs': return { ok: true, logs: db.logs };
       case 'getSchedules': {
         const t = db.users.find((u) => u.userId === p.targetUserId) || db.users[0];
