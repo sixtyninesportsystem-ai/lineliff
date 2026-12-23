@@ -481,7 +481,15 @@
       el.todayLogsList.innerHTML = '<div class="empty-state">ยังไม่มีรายการลงเวลาวันนี้</div>';
       return;
     }
-    el.todayLogsList.innerHTML = state.todayLogs
+    const planOrder = {};
+    (state.todayPlan || []).forEach((s, i) => { planOrder[s.key] = i; });
+    const sortedLogs = [...state.todayLogs].sort((a, b) => {
+      const oa = planOrder[a.type] !== undefined ? planOrder[a.type] : 999;
+      const ob = planOrder[b.type] !== undefined ? planOrder[b.type] : 999;
+      if (oa !== ob) return oa - ob;
+      return String(a.timestamp || '').localeCompare(String(b.timestamp || ''));
+    });
+    el.todayLogsList.innerHTML = sortedLogs
       .map((item) => {
         const isIn = item.type.startsWith('เข้า');
         const timePart = (item.timestamp.split(' ')[1] || item.timestamp).slice(0, 5);
@@ -2411,15 +2419,15 @@
     const sc = db.schedules[dateIso + '_' + user.userId] || { r1In: '08:00', r1Out: '12:00', r2In: '13:00', r2Out: '17:00' };
     const ots = db.otRequests.filter((o) => o.userId === user.userId && o.date === dateIso && o.status !== 'ไม่อนุมัติ');
     const raw = [
-      { key: 'เข้า รอบ-1', label: 'เข้า รอบ-1', scheduledTime: sc.r1In, orderMin: timeToMinutes(sc.r1In) * 10 + 1, isOt: false },
-      { key: 'ออก รอบ-1', label: 'ออก รอบ-1', scheduledTime: sc.r1Out, orderMin: timeToMinutes(sc.r1Out) * 10 + 2, isOt: false },
-      { key: 'เข้า รอบ-2', label: 'เข้า รอบ-2', scheduledTime: sc.r2In, orderMin: timeToMinutes(sc.r2In) * 10 + 5, isOt: false },
-      { key: 'ออก รอบ-2', label: 'ออก รอบ-2', scheduledTime: sc.r2Out, orderMin: timeToMinutes(sc.r2Out) * 10 + 6, isOt: false }
+      { key: 'เข้า รอบ-1', label: 'เข้า รอบ-1', scheduledTime: sc.r1In, orderMin: timeToMinutes(sc.r1In) * 10 + 3, isOt: false },
+      { key: 'ออก รอบ-1', label: 'ออก รอบ-1', scheduledTime: sc.r1Out, orderMin: timeToMinutes(sc.r1Out) * 10 + 1, isOt: false },
+      { key: 'เข้า รอบ-2', label: 'เข้า รอบ-2', scheduledTime: sc.r2In, orderMin: timeToMinutes(sc.r2In) * 10 + 3, isOt: false },
+      { key: 'ออก รอบ-2', label: 'ออก รอบ-2', scheduledTime: sc.r2Out, orderMin: timeToMinutes(sc.r2Out) * 10 + 1, isOt: false }
     ];
     ots.forEach((ot) => {
       const otApproved = ot.status === 'อนุมัติแล้ว';
-      raw.push({ key: 'เข้า ' + ot.otSlot, label: 'เข้า ' + ot.otSlot, scheduledTime: ot.startTime, orderMin: timeToMinutes(ot.startTime) * 10 + 3, isOt: true, otApproved, otNote: ot.note });
-      raw.push({ key: 'ออก ' + ot.otSlot, label: 'ออก ' + ot.otSlot, scheduledTime: ot.endTime, orderMin: timeToMinutes(ot.endTime) * 10 + 4, isOt: true, otApproved, otNote: ot.note });
+      raw.push({ key: 'เข้า ' + ot.otSlot, label: 'เข้า ' + ot.otSlot, scheduledTime: ot.startTime, orderMin: timeToMinutes(ot.startTime) * 10 + 4, isOt: true, otApproved, otNote: ot.note });
+      raw.push({ key: 'ออก ' + ot.otSlot, label: 'ออก ' + ot.otSlot, scheduledTime: ot.endTime, orderMin: timeToMinutes(ot.endTime) * 10 + 2, isOt: true, otApproved, otNote: ot.note });
     });
     raw.sort((a, b) => a.orderMin - b.orderMin);
     const logs = db.logs.filter((l) => l.userId === user.userId && l.timestamp.startsWith(dateIso));
