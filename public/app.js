@@ -1465,15 +1465,37 @@
 
     // ดันรายการ "รอ HR ตรวจสอบ" ขึ้นด้านบนสุดเพื่อให้ HR เห็นทันที
     const sortedItems = [...items].sort((a, b) => (a.status === 'รอ HR ตรวจสอบ' ? -1 : 0) - (b.status === 'รอ HR ตรวจสอบ' ? -1 : 0));
+    const hrReviewItems = sortedItems.filter((it) => it.status === 'รอ HR ตรวจสอบ');
 
-    el.otList.innerHTML = sortedItems
+    const batchBarHtml = hrReviewItems.length > 0
+      ? `
+        <div class="batch-approve-bar" style="background:#fffbeb; border-color:#fcd34d;">
+          <div class="batch-approve-top" style="color:#b45309;">
+            <label class="ot-check-label">
+              <input type="checkbox" id="selectAllHrOtChk" checked />
+              <span>เลือกคำขอจากพนักงานทั้งหมด (${hrReviewItems.length} รายการ)</span>
+            </label>
+            <span id="selectedHrOtCountText" style="font-size:11px;">เลือกอยู่ ${hrReviewItems.length}</span>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="batchRejectHrOtBtn" class="btn btn-danger btn-sm">❌ ปฏิเสธที่เลือก</button>
+            <button type="button" id="batchForwardHrOtBtn" class="btn btn-primary btn-sm">📤 ส่งต่อ Super ที่เลือก</button>
+          </div>
+        </div>
+      `
+      : '';
+
+    el.otList.innerHTML = batchBarHtml + sortedItems
       .map((it) => {
         const isHrReview = it.status === 'รอ HR ตรวจสอบ';
         const stLabel = it.status === 'รออนุมัติ' ? 'รอ Super อนุมัติ' : it.status;
         return `
         <div class="approval-card ${isHrReview ? 'hr-review-card' : ''}">
           <div class="user-row-top">
-            <div class="log-main">${escapeHtml(it.name)} · ${escapeHtml(it.otSlot)} (${escapeHtml(it.startTime)}–${escapeHtml(it.endTime)} น.)</div>
+            ${isHrReview
+              ? `<label class="ot-check-label"><input type="checkbox" class="hr-ot-select-chk" value="${escapeHtml(it.otId)}" checked /><span class="log-main">${escapeHtml(it.name)} · ${escapeHtml(it.otSlot)} (${escapeHtml(it.startTime)}–${escapeHtml(it.endTime)} น.)</span></label>`
+              : `<div class="log-main">${escapeHtml(it.name)} · ${escapeHtml(it.otSlot)} (${escapeHtml(it.startTime)}–${escapeHtml(it.endTime)} น.)</div>`
+            }
             <span class="status-pill ${statusToPillClass(it.status)}">${escapeHtml(stLabel)}</span>
           </div>
           <div class="approval-meta">
@@ -1492,6 +1514,38 @@
       `;
       })
       .join('');
+
+    // Wire up Select All & Batch Forward/Reject for HR review items
+    const selectAllHrChk = $('selectAllHrOtChk');
+    const selectedHrText = $('selectedHrOtCountText');
+    const getSelectedHrOtIds = () => Array.from(el.otList.querySelectorAll('.hr-ot-select-chk:checked')).map((c) => c.value);
+    const updateHrSelectedCount = () => {
+      const chks = el.otList.querySelectorAll('.hr-ot-select-chk');
+      const count = getSelectedHrOtIds().length;
+      if (selectedHrText) selectedHrText.textContent = `เลือกอยู่ ${count}`;
+      if (selectAllHrChk) selectAllHrChk.checked = chks.length > 0 && count === chks.length;
+    };
+    if (selectAllHrChk) {
+      selectAllHrChk.addEventListener('change', () => {
+        el.otList.querySelectorAll('.hr-ot-select-chk').forEach((c) => { c.checked = selectAllHrChk.checked; });
+        updateHrSelectedCount();
+      });
+    }
+    el.otList.querySelectorAll('.hr-ot-select-chk').forEach((c) => c.addEventListener('change', updateHrSelectedCount));
+
+    const runBatchHrForward = async (decision, btn) => {
+      const ids = getSelectedHrOtIds();
+      if (!ids.length) { showAlert('ยังไม่ได้เลือกรายการ', 'กรุณาติ๊กเลือกรายการคำขอ OT อย่างน้อย 1 รายการ', 'danger'); return; }
+      btn.disabled = true;
+      const r = await apiCall({ action: 'forwardOtToSuperBatch', userId: state.user.userId, otIds: JSON.stringify(ids), decision });
+      btn.disabled = false;
+      showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
+      await loadOtRequests();
+    };
+    const batchFwdBtn = $('batchForwardHrOtBtn');
+    const batchRejHrBtn = $('batchRejectHrOtBtn');
+    if (batchFwdBtn) batchFwdBtn.addEventListener('click', () => runBatchHrForward('forward', batchFwdBtn));
+    if (batchRejHrBtn) batchRejHrBtn.addEventListener('click', () => runBatchHrForward('reject', batchRejHrBtn));
 
     el.otList.querySelectorAll('.forward-ot-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -2460,6 +2514,19 @@
           saveDemoDb(db);
         }
         return { ok: true, message: p.decision === 'reject' ? 'ปฏิเสธคำขอ OT แล้ว' : 'ส่งต่อคำขอ OT ให้ Super อนุมัติแล้ว' };
+      }
+      case 'forwardOtToSuperBatch': {
+        const ids = JSON.parse(p.otIds || '[]');
+        let c = 0;
+        db.otRequests.forEach((o) => {
+          if (ids.includes(o.otId) && o.status === 'รอ HR ตรวจสอบ') {
+            o.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'รออนุมัติ';
+            o.hrName = me.name + ' (ส่งต่อจากพนักงาน)';
+            c++;
+          }
+        });
+        saveDemoDb(db);
+        return { ok: true, count: c, message: p.decision === 'reject' ? `ปฏิเสธคำขอ OT ทั้งหมด ${c} รายการแล้ว` : `ส่งต่อคำขอ OT ทั้งหมด ${c} รายการให้ Super อนุมัติแล้ว` };
       }
       case 'saveOtRequest': {
         const t = db.users.find((u) => u.userId === p.targetUserId);
