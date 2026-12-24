@@ -785,7 +785,7 @@
           'บันทึกเวลาสำเร็จ (เข้างานสาย!)',
           `${res.record.name} · ${res.record.type} (${res.record.timestamp})\n⏰ ${res.record.timeStatus || 'เข้างานสาย'}${lineNote}`,
           'warning',
-          'late-checkin.jpg'
+          'late-checkin.jpg?v=20261224v5'
         );
       } else {
         showAlert('บันทึกเวลาสำเร็จ', `${res.record.name} · ${res.record.type} (${res.record.timestamp})${lineNote}`, 'success');
