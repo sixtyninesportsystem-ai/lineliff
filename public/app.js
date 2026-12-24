@@ -779,13 +779,33 @@
         if (sendRes && sendRes.sent) lineNote = '\n📩 ส่งการ์ดยืนยันเข้าแชต LINE แล้ว';
       }
 
+      const recType = String((res.record && res.record.type) || '');
+      const scanHHMM = String((res.record && res.record.timestamp) || '').split(' ')[1]?.slice(0, 5) || '';
+      const scanMin = scanHHMM ? timeToMinutes(scanHHMM) : (new Date().getHours() * 60 + new Date().getMinutes());
       const isLate = res.record && (Number(res.record.lateMinutes || 0) > 0 || String(res.record.timeStatus || '').includes('สาย'));
+      const isNightOtIn = recType.startsWith('เข้า OT') && scanMin >= 1020; // หลัง 17:00 น.
+      const isRound2Out = recType === 'ออก รอบ-2' || recType === 'ออกเย็น';
+
       if (isLate) {
         showAlert(
           'บันทึกเวลาสำเร็จ (เข้างานสาย!)',
           `${res.record.name} · ${res.record.type} (${res.record.timestamp})\n⏰ ${res.record.timeStatus || 'เข้างานสาย'}${lineNote}`,
           'warning',
-          'late-checkin.jpg?v=20261224v5'
+          'late-checkin.jpg?v=20261224v6'
+        );
+      } else if (isNightOtIn) {
+        showAlert(
+          'บันทึกเวลาเข้า OT สำเร็จ! ⚡',
+          `${res.record.name} · ${res.record.type} (${res.record.timestamp})\nสู้ๆ กับงาน OT ช่วงเย็นนะครับ!${lineNote}`,
+          'success',
+          'ot-night-checkin.jpg?v=20261224v6'
+        );
+      } else if (isRound2Out) {
+        showAlert(
+          'ออกงานรอบ-2 สำเร็จ! 👋',
+          `${res.record.name} · ${res.record.type} (${res.record.timestamp})\nขอบคุณที่เหนื่อยมาทั้งวัน เดินทางกลับบ้านปลอดภัยนะครับ${lineNote}`,
+          'success',
+          'checkout-r2.jpg?v=20261224v6'
         );
       } else {
         showAlert('บันทึกเวลาสำเร็จ', `${res.record.name} · ${res.record.type} (${res.record.timestamp})${lineNote}`, 'success');
