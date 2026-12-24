@@ -153,7 +153,7 @@
     confirmCancelBtn: $('confirmCancelBtn'), confirmOkBtn: $('confirmOkBtn'),
     signatureModal: $('signatureModal'), sigSummaryText: $('sigSummaryText'), sigCanvas: $('sigCanvas'),
     sigHintText: $('sigHintText'), sigClearBtn: $('sigClearBtn'), sigCancelBtn: $('sigCancelBtn'), sigConfirmBtn: $('sigConfirmBtn'),
-    alertModal: $('alertModal'), alertIcon: $('alertIcon'), alertTitle: $('alertTitle'),
+    alertModal: $('alertModal'), alertIcon: $('alertIcon'), alertImage: $('alertImage'), alertTitle: $('alertTitle'),
     alertMessage: $('alertMessage'), alertCloseBtn: $('alertCloseBtn')
   };
 
@@ -779,7 +779,17 @@
         if (sendRes && sendRes.sent) lineNote = '\n📩 ส่งการ์ดยืนยันเข้าแชต LINE แล้ว';
       }
 
-      showAlert('บันทึกเวลาสำเร็จ', `${res.record.name} · ${res.record.type} (${res.record.timestamp})${lineNote}`, 'success');
+      const isLate = res.record && (Number(res.record.lateMinutes || 0) > 0 || String(res.record.timeStatus || '').includes('สาย'));
+      if (isLate) {
+        showAlert(
+          'บันทึกเวลาสำเร็จ (เข้างานสาย!)',
+          `${res.record.name} · ${res.record.type} (${res.record.timestamp})\n⏰ ${res.record.timeStatus || 'เข้างานสาย'}${lineNote}`,
+          'warning',
+          'late-checkin.jpg'
+        );
+      } else {
+        showAlert('บันทึกเวลาสำเร็จ', `${res.record.name} · ${res.record.type} (${res.record.timestamp})${lineNote}`, 'success');
+      }
     } finally {
       el.confirmOkBtn.disabled = false;
       el.confirmOkBtn.textContent = 'ตกลง';
@@ -2629,7 +2639,12 @@
         const plan = buildDemoTodayPlan(db, me, today);
         const active = plan.find((s) => s.state === 'active');
         if (!active || active.key !== p.type) return { ok: false, error: 'กรุณาสแกนตามลำดับ' };
-        const rec = { timestamp: formatDateTimeFull(new Date()), name: me.name, type: p.type, userId: me.userId, roleLabel: getRoleLabel(me.role), distance: 35, areaStatus: 'อยู่ในพื้นที่', timeStatus: 'ตรงเวลา', otHours: 0, lateMinutes: 0 };
+        const nowD = new Date();
+        const nowMin = nowD.getHours() * 60 + nowD.getMinutes();
+        const isInNormal = !active.isOt && String(p.type || '').startsWith('เข้า');
+        const lateMin = isInNormal ? Math.max(0, nowMin - timeToMinutes(active.scheduledTime)) : 0;
+        const tStatus = lateMin > 0 ? `สาย ${lateMin} นาที` : 'ตรงเวลา';
+        const rec = { timestamp: formatDateTimeFull(nowD), name: me.name, type: p.type, userId: me.userId, roleLabel: getRoleLabel(me.role), distance: 35, areaStatus: 'อยู่ในพื้นที่', timeStatus: tStatus, otHours: 0, lateMinutes: lateMin };
         db.logs.unshift(rec);
         saveDemoDb(db);
         return { ok: true, record: rec, todayLogs: db.logs.filter((l) => l.userId === me.userId && l.timestamp.startsWith(today)), todayPlan: buildDemoTodayPlan(db, me, today) };
@@ -2779,10 +2794,21 @@
     } catch (_) { return { sent: false }; }
   }
 
-  function showAlert(title, message, type) {
+  function showAlert(title, message, type, imageUrl) {
     el.alertTitle.textContent = title;
     el.alertMessage.textContent = message;
-    el.alertIcon.className = 'modal-icon ' + (type === 'danger' ? 'danger' : 'success');
+    if (el.alertImage) {
+      if (imageUrl) {
+        el.alertImage.src = imageUrl;
+        el.alertImage.classList.remove('hidden');
+        el.alertIcon.classList.add('hidden');
+      } else {
+        el.alertImage.src = '';
+        el.alertImage.classList.add('hidden');
+        el.alertIcon.classList.remove('hidden');
+      }
+    }
+    el.alertIcon.className = 'modal-icon ' + (type === 'danger' ? 'danger' : 'success') + (imageUrl ? ' hidden' : '');
     el.alertIcon.textContent = type === 'danger' ? '🚫' : '✅';
     el.alertModal.classList.remove('hidden');
   }

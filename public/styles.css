@@ -2030,6 +2030,17 @@ body.view-pc .modal-card {
   }
 }
 
+.alert-meme-img {
+  display: block;
+  width: 100%;
+  max-height: 210px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin: 0 auto 12px;
+  border: 2px solid #fca5a5;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+
 .batch-approve-bar {
   background: #f5f3ff;
   border: 1.5px solid #c4b5fd;
