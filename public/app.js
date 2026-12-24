@@ -2549,7 +2549,7 @@
       if (payload[k] !== undefined && payload[k] !== null) formParams.append(k, String(payload[k]));
     });
 
-    const maxAttempts = payload && payload.action === 'checkin' ? 2 : 1;
+    const maxAttempts = payload && payload.action === 'checkin' ? 4 : 2;
     let lastError = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
@@ -2560,13 +2560,17 @@
         });
         const data = await resp.json();
         if (data && data.code === 'BUSY' && attempt < maxAttempts) {
-          await new Promise((r) => setTimeout(r, 1200));
+          const jitterMs = 900 + attempt * 550 + Math.floor(Math.random() * 750);
+          await new Promise((r) => setTimeout(r, jitterMs));
           continue;
         }
         return data;
       } catch (err) {
         lastError = err;
-        if (attempt < maxAttempts) await new Promise((r) => setTimeout(r, 1000));
+        if (attempt < maxAttempts) {
+          const jitterMs = 800 + attempt * 500 + Math.floor(Math.random() * 600);
+          await new Promise((r) => setTimeout(r, jitterMs));
+        }
       }
     }
     return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + (lastError ? lastError.message : 'กรุณาลองใหม่') };
