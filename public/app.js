@@ -48,6 +48,7 @@
     todayLogs: [],
     todayPlan: [],
     myOtRequests: [],
+    myLeaves: [],
     pendingCount: 0,
     hrPendingOtCount: 0,
     allLogs: [],
@@ -78,6 +79,12 @@
     gpsStatusText: $('gpsStatusText'), gpsDistanceText: $('gpsDistanceText'),
     refreshGpsBtn: $('refreshGpsBtn'), requestGpsPermBtn: $('requestGpsPermBtn'), privilegedGpsNote: $('privilegedGpsNote'),
     scanProgressBadge: $('scanProgressBadge'), sequentialButtonsList: $('sequentialButtonsList'),
+    openLeaveTodayBtn: $('openLeaveTodayBtn'), openLeaveAdvanceBtn: $('openLeaveAdvanceBtn'), myLeavesList: $('myLeavesList'),
+    leaveModal: $('leaveModal'), leaveModalTitle: $('leaveModalTitle'), leaveForm: $('leaveForm'),
+    leaveTypeSelect: $('leaveTypeSelect'), leaveDurationSelect: $('leaveDurationSelect'),
+    leaveCustomTimeWrap: $('leaveCustomTimeWrap'), leaveStartTime: $('leaveStartTime'), leaveEndTime: $('leaveEndTime'),
+    leaveStartDate: $('leaveStartDate'), leaveEndDate: $('leaveEndDate'), leaveReasonInput: $('leaveReasonInput'),
+    leaveCancelBtn: $('leaveCancelBtn'), leaveSubmitBtn: $('leaveSubmitBtn'),
     toggleUserOtFormBtn: $('toggleUserOtFormBtn'), userOtForm: $('userOtForm'), userOtDate: $('userOtDate'),
     userOtStart: $('userOtStart'), userOtEnd: $('userOtEnd'), userOtNote: $('userOtNote'),
     userOtCancelBtn: $('userOtCancelBtn'), userOtSubmitBtn: $('userOtSubmitBtn'), myOtRequestsList: $('myOtRequestsList'),
@@ -284,6 +291,7 @@
     state.todayLogs = res.todayLogs || [];
     state.todayPlan = res.todayPlan || [];
     state.myOtRequests = res.myOtRequests || [];
+    state.myLeaves = res.myLeaves || [];
     state.pendingCount = Number(res.pendingCount || 0);
     state.hrPendingOtCount = Number(res.hrPendingOtCount || 0);
 
@@ -354,6 +362,7 @@
     }
 
     renderSequentialButtons();
+    renderMyLeaves();
     renderMyOtRequests();
     renderTodayLogs();
     populateSettingsForm();
@@ -369,7 +378,7 @@
     const nowMin = now.getHours() * 60 + now.getMinutes();
     let foundNextActive = false;
     return plan.map((slot, idx) => {
-      if (slot.state === 'done') return slot;
+      if (slot.state === 'done' || slot.state === 'leave') return slot;
       if (slot.isOt && slot.otApproved === false) {
         return { ...slot, state: 'pending_approval', timeStatus: 'รอ Super อนุมัติ' };
       }
@@ -414,21 +423,24 @@
         const isDone = slot.state === 'done';
         const isPendingOt = slot.state === 'pending_approval';
         const isMissed = slot.state === 'missed';
+        const isLeave = slot.state === 'leave';
         const stateCls = isActive
           ? 'state-active'
-          : (isDone ? 'state-done' : (isMissed ? 'state-missed' : (isPendingOt ? 'state-pending-ot' : 'state-locked')));
+          : (isDone ? 'state-done' : (isLeave ? 'state-leave' : (isMissed ? 'state-missed' : (isPendingOt ? 'state-pending-ot' : 'state-locked'))));
         const otCls = slot.isOt ? 'is-ot' : '';
         const pendingOtLabel = slot.timeStatus === 'รอ HR ตรวจสอบ' ? 'รอ HR ตรวจสอบ' : 'รอ Super อนุมัติ';
         const badgeText = isDone
           ? `✓ ${slot.scannedTime} น.`
-          : (isActive ? 'กดบันทึกเวลา' : (isMissed ? '❌ ขาดงาน' : (isPendingOt ? `🔒 ${pendingOtLabel}` : 'รอคิว')));
+          : (isActive ? 'กดบันทึกเวลา' : (isLeave ? '🏖️ ลางาน' : (isMissed ? '❌ ขาดงาน' : (isPendingOt ? `🔒 ${pendingOtLabel}` : 'รอคิว'))));
         const subText = isDone
           ? `เวลา ${slot.scheduledTime} น. · ${slot.timeStatus || 'บันทึกแล้ว'}`
-          : (isMissed
-            ? `เวลา ${slot.scheduledTime} น. · เลยช่วงเวลาแล้ว (ไม่สามารถสแกนย้อนหลังได้)`
-            : (isPendingOt
-              ? `เวลา ${slot.scheduledTime} น. · ${pendingOtLabel} (ยังไม่สามารถกดได้)`
-              : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`));
+          : (isLeave
+            ? `เวลา ${slot.scheduledTime} น. · ${slot.leaveType || 'ลางาน'} (${slot.leaveDuration || 'เต็มวัน'}${slot.leaveStatus === 'รออนุมัติ' ? ' · รออนุมัติ' : ''})`
+            : (isMissed
+              ? `เวลา ${slot.scheduledTime} น. · เลยช่วงเวลาแล้ว (ไม่สามารถสแกนย้อนหลังได้)`
+              : (isPendingOt
+                ? `เวลา ${slot.scheduledTime} น. · ${pendingOtLabel} (ยังไม่สามารถกดได้)`
+                : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`)));
 
         return `
           <button type="button" class="seq-btn ${stateCls} ${otCls}" data-slot-key="${escapeHtml(slot.key)}" ${isActive ? '' : 'disabled'}>
@@ -445,6 +457,52 @@
     el.sequentialButtonsList.querySelectorAll('.seq-btn.state-active').forEach((btn) => {
       btn.addEventListener('click', () => handleAttendanceButtonClick(btn.dataset.slotKey));
     });
+  }
+
+  function renderMyLeaves() {
+    if (!el.myLeavesList) return;
+    const list = state.myLeaves || [];
+    if (!list.length) {
+      el.myLeavesList.innerHTML = '';
+      return;
+    }
+    el.myLeavesList.innerHTML = list
+      .slice(0, 5)
+      .map((lv) => {
+        const dateStr = lv.startDate === lv.endDate ? lv.startDate : `${lv.startDate} – ${lv.endDate}`;
+        const durStr = lv.durationType === 'ระบุเวลาเอง' && lv.startTime ? `${lv.durationType} (${lv.startTime}–${lv.endTime} น.)` : lv.durationType;
+        return `
+          <div class="approval-card" style="background:#f0f9ff; border-color:#bae6fd; padding:9px 10px;">
+            <div class="user-row-top">
+              <div class="log-main" style="font-size:12.5px;">🏖️ ${escapeHtml(lv.leaveType)} · ${escapeHtml(durStr)}</div>
+              <span class="status-pill ${statusToPillClass(lv.status)}">${escapeHtml(lv.status)}</span>
+            </div>
+            <div class="approval-meta">
+              วันที่: ${escapeHtml(dateStr)} · เหตุผล: ${escapeHtml(lv.reason || '-')}
+              ${lv.status === 'อนุมัติแล้ว' ? renderSignaturePreviewHtml(lv.signatureData) : ''}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function openLeaveModal(mode) {
+    if (!el.leaveModal) return;
+    const today = new Date();
+    const todayIso = getLocalDateIso(today);
+    const tomorrow = new Date(today.getTime() + 86400000);
+    const tomorrowIso = getLocalDateIso(tomorrow);
+
+    el.leaveModalTitle.textContent = mode === 'advance' ? '📅 แจ้งลาล่วงหน้า' : '🏖️ แจ้งลางานวันนี้';
+    el.leaveStartDate.min = todayIso;
+    el.leaveEndDate.min = todayIso;
+    el.leaveStartDate.value = mode === 'advance' ? tomorrowIso : todayIso;
+    el.leaveEndDate.value = mode === 'advance' ? tomorrowIso : todayIso;
+    el.leaveDurationSelect.value = 'เต็มวัน';
+    el.leaveCustomTimeWrap.classList.add('hidden');
+    el.leaveReasonInput.value = '';
+    el.leaveModal.classList.remove('hidden');
   }
 
   function renderMyOtRequests() {
@@ -1589,8 +1647,9 @@
 
     const ots = res.pendingOts || [];
     const retros = res.pendingRetros || [];
+    const leaves = res.pendingLeaves || [];
     const users = res.pendingUsers || [];
-    const total = ots.length + retros.length + users.length;
+    const total = ots.length + retros.length + leaves.length + users.length;
     state.pendingCount = total;
     el.menuApprovalBadge.textContent = total;
     el.menuApprovalBadge.classList.toggle('hidden', total === 0);
@@ -1657,6 +1716,27 @@
           <div class="modal-actions">
             <button type="button" class="btn btn-danger btn-sm decide-retro-btn" data-id="${escapeHtml(it.reqId)}" data-dec="reject">ไม่อนุมัติ</button>
             <button type="button" class="btn btn-primary btn-sm decide-retro-btn" data-id="${escapeHtml(it.reqId)}" data-dec="approve">อนุมัติเวลา</button>
+          </div>
+        </div>
+      `);
+    });
+
+    leaves.forEach((lv) => {
+      const dateStr = lv.startDate === lv.endDate ? lv.startDate : `${lv.startDate} – ${lv.endDate}`;
+      const durStr = lv.durationType === 'ระบุเวลาเอง' && lv.startTime ? `${lv.durationType} (${lv.startTime}–${lv.endTime} น.)` : lv.durationType;
+      parts.push(`
+        <div class="approval-card" style="background:#f0f9ff; border-color:#bae6fd;">
+          <div class="user-row-top">
+            <div class="log-main">🏖️ ขอลางาน (${escapeHtml(lv.leaveType)}) · ${escapeHtml(lv.name)}</div>
+            <span class="status-pill pending">รออนุมัติ</span>
+          </div>
+          <div class="approval-meta">
+            วันที่ ${escapeHtml(dateStr)} · ${escapeHtml(durStr)}<br/>
+            เหตุผล: ${escapeHtml(lv.reason || '-')}
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-danger btn-sm decide-leave-btn" data-id="${escapeHtml(lv.leaveId)}" data-dec="reject">ไม่อนุมัติ</button>
+            <button type="button" class="btn btn-primary btn-sm decide-leave-btn" data-id="${escapeHtml(lv.leaveId)}" data-dec="approve">อนุมัติลางาน</button>
           </div>
         </div>
       `);
@@ -1741,6 +1821,21 @@
         }
         btn.disabled = true;
         const r = await apiCall({ action: 'decideRetroRequest', userId: state.user.userId, reqId: btn.dataset.id, decision, signatureData });
+        showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
+        await loadPendingApprovals();
+      });
+    });
+
+    el.approvalsList.querySelectorAll('.decide-leave-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const decision = btn.dataset.dec;
+        let signatureData = '';
+        if (decision === 'approve') {
+          signatureData = await openSignatureModal('ยืนยันอนุมัติคำขอลางานรายการนี้');
+          if (!signatureData) return;
+        }
+        btn.disabled = true;
+        const r = await apiCall({ action: 'decideLeaveRequest', userId: state.user.userId, leaveId: btn.dataset.id, decision, signatureData });
         showAlert(r.ok ? 'ดำเนินการสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
         await loadPendingApprovals();
       });
@@ -2114,6 +2209,45 @@
       showAlert(r.ok ? 'บันทึกสำเร็จ' : 'ผิดพลาด', r.message || r.error, r.ok ? 'success' : 'danger');
       if (r.ok) { el.retroNoteInput.value = ''; loadRetroRequests(); }
     });
+
+    // Leave Request Modal (ลางานวันนี้ / ลาล่วงหน้า)
+    if (el.openLeaveTodayBtn) el.openLeaveTodayBtn.addEventListener('click', () => openLeaveModal('today'));
+    if (el.openLeaveAdvanceBtn) el.openLeaveAdvanceBtn.addEventListener('click', () => openLeaveModal('advance'));
+    if (el.leaveCancelBtn) el.leaveCancelBtn.addEventListener('click', () => el.leaveModal.classList.add('hidden'));
+    if (el.leaveDurationSelect) {
+      el.leaveDurationSelect.addEventListener('change', () => {
+        el.leaveCustomTimeWrap.classList.toggle('hidden', el.leaveDurationSelect.value !== 'ระบุเวลาเอง');
+      });
+    }
+    if (el.leaveStartDate && el.leaveEndDate) {
+      el.leaveStartDate.addEventListener('change', () => {
+        if (el.leaveEndDate.value < el.leaveStartDate.value) el.leaveEndDate.value = el.leaveStartDate.value;
+      });
+    }
+    if (el.leaveForm) {
+      el.leaveForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el.leaveSubmitBtn.disabled = true;
+        const r = await apiCall({
+          action: 'requestLeave',
+          userId: state.user.userId,
+          leaveType: el.leaveTypeSelect.value,
+          durationType: el.leaveDurationSelect.value,
+          startDate: el.leaveStartDate.value,
+          endDate: el.leaveEndDate.value,
+          startTime: el.leaveStartTime ? el.leaveStartTime.value : '',
+          endTime: el.leaveEndTime ? el.leaveEndTime.value : '',
+          reason: el.leaveReasonInput.value.trim()
+        });
+        el.leaveSubmitBtn.disabled = false;
+        showAlert(r.ok ? 'ส่งคำขอลางานสำเร็จ' : 'ไม่สำเร็จ', r.message || r.error, r.ok ? 'success' : 'danger');
+        if (r.ok) {
+          el.leaveModal.classList.add('hidden');
+          if (r.todayPlan) { state.todayPlan = r.todayPlan; renderSequentialButtons(); }
+          if (r.myLeaves) { state.myLeaves = r.myLeaves; renderMyLeaves(); }
+        }
+      });
+    }
 
     // Employee Self-Request OT Form (User -> HR -> Super)
     if (el.toggleUserOtFormBtn && el.userOtForm) {
@@ -2591,7 +2725,19 @@
         if (r) { r.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; r.superName = me.name; saveDemoDb(db); }
         return { ok: true, message: 'อัปเดตสถานะแล้ว' };
       }
-      case 'getPendingApprovals': return { ok: true, pendingUsers: db.users.filter((u) => u.status === 'pending'), pendingOts: db.otRequests.filter((o) => o.status === 'รออนุมัติ'), pendingRetros: db.retroRequests.filter((r) => r.status === 'รออนุมัติ') };
+      case 'requestLeave': {
+        if (!db.leaves) db.leaves = [];
+        const lv = { leaveId: 'LV' + Date.now().toString().slice(-6), userId: me.userId, name: me.name, leaveType: p.leaveType, durationType: p.durationType, startDate: p.startDate, endDate: p.endDate, startTime: p.startTime, endTime: p.endTime, reason: p.reason, status: 'รออนุมัติ' };
+        db.leaves.unshift(lv);
+        saveDemoDb(db);
+        return { ok: true, message: 'บันทึกคำขอลางานเรียบร้อยแล้ว', todayPlan: buildDemoTodayPlan(db, me, today), myLeaves: db.leaves.filter((x) => x.userId === me.userId) };
+      }
+      case 'decideLeaveRequest': {
+        const lv = (db.leaves || []).find((x) => x.leaveId === p.leaveId);
+        if (lv) { lv.status = p.decision === 'reject' ? 'ไม่อนุมัติ' : 'อนุมัติแล้ว'; lv.superName = me.name; if (p.signatureData) lv.signatureData = p.signatureData; saveDemoDb(db); }
+        return { ok: true, message: 'อัปเดตสถานะลางานแล้ว' };
+      }
+      case 'getPendingApprovals': return { ok: true, pendingUsers: db.users.filter((u) => u.status === 'pending'), pendingOts: db.otRequests.filter((o) => o.status === 'รออนุมัติ'), pendingRetros: db.retroRequests.filter((r) => r.status === 'รออนุมัติ'), pendingLeaves: (db.leaves || []).filter((l) => l.status === 'รออนุมัติ') };
       case 'getPayouts': return { ok: true, items: db.payouts };
       case 'savePayout': { db.payouts.unshift({ payId: 'PAY' + Date.now().toString().slice(-5), ...p, name: (db.users.find((u) => u.userId === p.targetUserId) || {}).name || '-', paidDate: formatDateTimeFull(new Date()), superName: me.name }); saveDemoDb(db); return { ok: true, message: 'บันทึกการจ่ายเงินแล้ว' }; }
       case 'getDashboard': return { ok: true, dashboard: { scope: p.scope, mode: p.mode, period: p.date || p.month || today, totals: { totalWorkDays: 0, totalLateDays: 0, totalOtHours: 0, totalOtPay: 0, totalEstimatedPay: 0 }, lateAlerts: [], employees: db.users.filter((u) => u.status === 'approved').map((u) => ({ ...u, workDays: 0, lateDays: 0, lateMinutes: 0, otHours: 0, otPay: 0, baseEarned: 0, extraEarned: 0, estimatedPay: 0, days: [] })) } };

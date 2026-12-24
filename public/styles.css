@@ -1766,6 +1766,65 @@ body {
   cursor: pointer;
 }
 
+/* Leave Quick Action Buttons & Leave Slot State */
+.leave-quick-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btn-leave-today,
+.btn-leave-advance {
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.1s ease;
+}
+
+.btn-leave-today {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.btn-leave-advance {
+  background: #f5f3ff;
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
+.btn-leave-today:active,
+.btn-leave-advance:active {
+  transform: scale(0.97);
+}
+
+.seq-btn.state-leave {
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+  color: #0369a1;
+  opacity: 0.94;
+  cursor: not-allowed;
+}
+
+.seq-btn.state-leave .seq-btn-title {
+  color: #0369a1;
+}
+
+.seq-btn.state-leave .seq-btn-sub {
+  color: #0284c7;
+}
+
+.seq-btn.state-leave .seq-btn-badge {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 700;
+}
+
 .batch-approve-bar {
   background: #f5f3ff;
   border: 1.5px solid #c4b5fd;

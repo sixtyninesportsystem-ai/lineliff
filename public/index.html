@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261223v3" />
+  <link rel="stylesheet" href="styles.css?v=20261224v1" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -160,6 +160,12 @@
           <div id="sequentialButtonsList" class="seq-btn-list">
             <div class="empty-state">กำลังโหลดตารางเวลาวันนี้...</div>
           </div>
+          <!-- ปุ่มลางานวันนี้ / ลาล่วงหน้า ใกล้ปุ่มบันทึกเวลา -->
+          <div class="leave-quick-actions">
+            <button id="openLeaveTodayBtn" class="btn-leave-today" type="button">🏖️ ลางานวันนี้</button>
+            <button id="openLeaveAdvanceBtn" class="btn-leave-advance" type="button">📅 ลาล่วงหน้า</button>
+          </div>
+          <div id="myLeavesList" class="log-list" style="margin-top: 8px;"></div>
         </div>
 
         <!-- ขอทำ OT ด้วยตนเอง (พนักงานส่งไปให้ HR ตรวจสอบ -> HR ส่งต่อ Super อนุมัติ) -->
@@ -645,6 +651,57 @@
     </div>
   </div>
 
+  <!-- หน้าต่างแจ้งลางาน / ลาล่วงหน้า (เต็มวัน / ครึ่งวัน / ระบุเวลาเอง) -->
+  <div id="leaveModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="text-align: left;">
+      <div class="modal-title" id="leaveModalTitle" style="text-align: center;">🏖️ แจ้งลางาน</div>
+      <form id="leaveForm">
+        <div class="filter-row" style="margin-bottom: 8px;">
+          <div>
+            <label class="form-label" style="font-size: 11px;">ประเภทการลา *</label>
+            <select id="leaveTypeSelect" class="form-select" style="padding: 6px 8px; font-size: 12px;">
+              <option value="ลาป่วย">ลาป่วย</option>
+              <option value="ลากิจ">ลากิจ</option>
+              <option value="ลาพักร้อน">ลาพักร้อน</option>
+              <option value="ลาอื่นๆ">ลาอื่นๆ</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 11px;">รูปแบบเวลา *</label>
+            <select id="leaveDurationSelect" class="form-select" style="padding: 6px 8px; font-size: 12px;">
+              <option value="เต็มวัน">เต็มวัน</option>
+              <option value="ครึ่งวันเช้า">ครึ่งวันเช้า (รอบ-1)</option>
+              <option value="ครึ่งวันบ่าย">ครึ่งวันบ่าย (รอบ-2)</option>
+              <option value="ระบุเวลาเอง">ระบุเวลาเอง</option>
+            </select>
+          </div>
+        </div>
+        <div id="leaveCustomTimeWrap" class="shift-time-grid hidden" style="margin-bottom: 8px;">
+          <div class="shift-time-field"><label>ตั้งแต่เวลา (00:00–24:00)</label><input id="leaveStartTime" type="hidden" value="08:00" data-time24="1" /></div>
+          <div class="shift-time-field"><label>ถึงเวลา (00:00–24:00)</label><input id="leaveEndTime" type="hidden" value="12:00" data-time24="1" data-allow24="1" /></div>
+        </div>
+        <div class="filter-row" style="margin-bottom: 8px;">
+          <div>
+            <label class="form-label" style="font-size: 11px;">วันที่เริ่มลา *</label>
+            <input id="leaveStartDate" class="form-input" type="date" style="padding: 6px 8px; font-size: 12px;" required />
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 11px;">ถึงวันที่ *</label>
+            <input id="leaveEndDate" class="form-input" type="date" style="padding: 6px 8px; font-size: 12px;" required />
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label class="form-label" style="font-size: 11px;">เหตุผลการลา *</label>
+          <input id="leaveReasonInput" class="form-input" type="text" style="padding: 7px 10px; font-size: 12.5px;" placeholder="ระบุเหตุผลการลา..." required />
+        </div>
+        <div class="modal-actions">
+          <button id="leaveCancelBtn" class="btn btn-secondary" type="button">ยกเลิก</button>
+          <button id="leaveSubmitBtn" class="btn btn-primary" type="submit">ส่งคำขอลางาน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- หน้าต่างลงลายเซ็นอิเล็กทรอนิกส์ (Super อนุมัติ) -->
   <div id="signatureModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -675,7 +732,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261223v3"></script>
-  <script src="app.js?v=20261223v3"></script>
+  <script src="config.js?v=20261224v1"></script>
+  <script src="app.js?v=20261224v1"></script>
 </body>
 </html>
