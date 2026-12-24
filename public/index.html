@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ระบบบันทึกเวลาเข้า-ออกงาน | โรงงานปูคา</title>
+  <title>ระบบบันทึกเวลาเข้า-ออกงาน | ร้านพร้อมสปอร์ต (โรงงานปูคา)</title>
+  <link rel="icon" type="image/png" href="favicon.png?v=20261224v2" />
+  <link rel="apple-touch-icon" href="favicon.png?v=20261224v2" />
+  <meta name="theme-color" content="#0f172a" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261224v1" />
+  <link rel="stylesheet" href="styles.css?v=20261224v2" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -36,6 +39,9 @@
 
     <!-- หน้าโหลด -->
     <section id="loadingView" class="fullscreen-center">
+      <div class="brand-logo-pill loading-logo-pill">
+        <img src="logo-prompt-sport.png" alt="ร้านพร้อม PROMPT SPORT" class="brand-logo-img" />
+      </div>
       <div class="spinner"></div>
       <div id="loadingText" style="font-weight: 600; color: #334155; white-space: pre-line; max-width: 320px;">กำลังเชื่อมต่อ LINE LIFF...</div>
       <button id="loadingRetryBtn" class="btn btn-primary btn-sm hidden" type="button" style="margin-top: 8px;">🔄 ลองเชื่อมต่อใหม่</button>
@@ -45,7 +51,11 @@
     <section id="registerView" class="main-content hidden">
       <div class="card" style="margin-top: 12px;">
         <div style="text-align: center; margin-bottom: 16px;">
-          <img id="regAvatar" class="profile-avatar" src="" alt="โปรไฟล์" style="width: 72px; height: 72px; border-color: #06c755;" />
+          <div class="brand-logo-pill" style="margin: 0 auto 12px; display: inline-flex;">
+            <img src="logo-prompt-sport.png" alt="ร้านพร้อม PROMPT SPORT" class="brand-logo-img" />
+          </div>
+          <br />
+          <img id="regAvatar" class="profile-avatar" src="" alt="โปรไฟล์" style="width: 72px; height: 72px; border-color: #f97316;" />
           <h2 style="font-size: 18px; margin-top: 10px;">ลงทะเบียนพนักงานใหม่</h2>
           <p style="font-size: 13px; color: #64748b;">กรอกข้อมูลเพื่อขอสิทธิ์เข้าใช้งานระบบลงเวลา</p>
         </div>
@@ -86,12 +96,17 @@
 
     <!-- หน้าแอปหลัก -->
     <div id="mainApp" class="hidden">
-      <!-- ส่วนหัว + โปรไฟล์ + ป้ายแท็ก -->
+      <!-- ส่วนหัว + โลโก้ร้านพร้อมสปอร์ต + โปรไฟล์ + ป้ายแท็ก -->
       <header class="top-header">
         <div class="header-brand">
-          <div class="brand-title">
-            <span class="brand-dot"></span>
-            <span id="factoryTitle">ระบบลงเวลา โรงงานปูคา</span>
+          <div class="brand-left-group">
+            <div class="brand-logo-pill">
+              <img src="logo-prompt-sport.png" alt="ร้านพร้อม PROMPT SPORT" class="brand-logo-img" />
+            </div>
+            <div class="brand-title">
+              <span class="brand-dot"></span>
+              <span id="factoryTitle">ระบบลงเวลา โรงงานปูคา</span>
+            </div>
           </div>
           <div class="header-clock-pill" id="headerDateShort">-</div>
         </div>
@@ -732,7 +747,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261224v1"></script>
-  <script src="app.js?v=20261224v1"></script>
+  <script src="config.js?v=20261224v2"></script>
+  <script src="app.js?v=20261224v2"></script>
 </body>
 </html>
