@@ -1913,6 +1913,123 @@ body {
   border-top-color: var(--sport-orange);
 }
 
+/* ============================================================================
+   Display Mode Toggle (Mobile / PC) & PC Wide Layout
+   ============================================================================ */
+.header-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.view-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.view-mode-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.view-mode-btn.active {
+  background: var(--sport-orange);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.4);
+}
+
+/* PC Mode Wide Layout */
+body.view-pc .app-shell {
+  max-width: 1180px;
+}
+
+body.view-pc .bottom-nav {
+  max-width: 1180px;
+  padding: 10px 20px;
+}
+
+body.view-pc .nav-item {
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  padding: 8px 14px;
+}
+
+body.view-pc .main-content {
+  padding: 16px 20px;
+}
+
+body.view-pc #tabAttendance:not(.hidden) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+body.view-pc #tabAttendance > .card {
+  margin-bottom: 0;
+}
+
+body.view-pc #superPendingBanner {
+  grid-column: 1 / -1;
+}
+
+body.view-pc .manage-menu-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+body.view-pc #usersList,
+body.view-pc #otList,
+body.view-pc #approvalsList,
+body.view-pc #allLogsList,
+body.view-pc #retroList,
+body.view-pc #payoutsList,
+body.view-pc #adminDailyList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+body.view-pc #usersList > .empty-state,
+body.view-pc #otList > .empty-state,
+body.view-pc #approvalsList > .empty-state,
+body.view-pc #allLogsList > .empty-state,
+body.view-pc #retroList > .empty-state,
+body.view-pc #payoutsList > .empty-state,
+body.view-pc #adminDailyList > .empty-state,
+body.view-pc .batch-approve-bar {
+  grid-column: 1 / -1;
+}
+
+body.view-pc .modal-card {
+  max-width: 480px;
+}
+
+@media (max-width: 420px) {
+  .view-mode-btn {
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+}
+
 .batch-approve-bar {
   background: #f5f3ff;
   border: 1.5px solid #c4b5fd;

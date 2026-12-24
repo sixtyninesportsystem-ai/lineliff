@@ -71,6 +71,7 @@
     regDept: $('regDept'), regBank: $('regBank'), regBankAccount: $('regBankAccount'), regSubmitBtn: $('regSubmitBtn'),
     pendingMessage: $('pendingMessage'), recheckStatusBtn: $('recheckStatusBtn'),
     factoryTitle: $('factoryTitle'), headerDateShort: $('headerDateShort'),
+    viewModeMobileBtn: $('viewModeMobileBtn'), viewModePcBtn: $('viewModePcBtn'),
     userAvatar: $('userAvatar'), userNameDisplay: $('userNameDisplay'),
     userRoleTag: $('userRoleTag'), userDeptDisplay: $('userDeptDisplay'), userShiftDisplay: $('userShiftDisplay'),
     superPendingBanner: $('superPendingBanner'), superPendingText: $('superPendingText'), goApprovalsBtn: $('goApprovalsBtn'),
@@ -160,6 +161,7 @@
   // Bootstrap & Auth
   // ==========================================================================
   async function bootstrap() {
+    initViewMode();
     startClock();
     el.regBank.innerHTML = buildBankOptionsHtml('');
     initStaticTime24Pickers();
@@ -172,6 +174,25 @@
     } else {
       await initLiveLiffSession();
     }
+  }
+
+  function applyViewMode(mode) {
+    const isPc = mode === 'pc';
+    document.body.classList.toggle('view-pc', isPc);
+    if (el.viewModeMobileBtn) el.viewModeMobileBtn.classList.toggle('active', !isPc);
+    if (el.viewModePcBtn) el.viewModePcBtn.classList.toggle('active', isPc);
+    try { localStorage.setItem('prompt_sport_view_mode', isPc ? 'pc' : 'mobile'); } catch (_) {}
+  }
+
+  function initViewMode() {
+    let saved = '';
+    try { saved = localStorage.getItem('prompt_sport_view_mode') || ''; } catch (_) {}
+    const initial = saved === 'pc' || saved === 'mobile'
+      ? saved
+      : (window.innerWidth >= 960 ? 'pc' : 'mobile');
+    applyViewMode(initial);
+    if (el.viewModeMobileBtn) el.viewModeMobileBtn.addEventListener('click', () => applyViewMode('mobile'));
+    if (el.viewModePcBtn) el.viewModePcBtn.addEventListener('click', () => applyViewMode('pc'));
   }
 
   function initDefaultDates() {
