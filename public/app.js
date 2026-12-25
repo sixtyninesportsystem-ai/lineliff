@@ -407,6 +407,19 @@
    * ปุ่มสแกนแบบเรียงลำดับตามตารางงาน + OT ที่อนุมัติแล้ว
    * ปุ่มถัดไปปุ่มเดียวจะเป็นสีเขียวกดได้ ส่วนปุ่มอื่นจะเป็นสีเทา/สแกนแล้วกดไม่ได้
    */
+  function getSlotUnlockMinute(slot) {
+    const sMin = timeToMinutes(slot.scheduledTime);
+    let lead = 15;
+    if (!slot.isOt && slot.key === 'เข้า รอบ-1') lead = 60;
+    else if (!slot.isOt && slot.key === 'เข้า รอบ-2') lead = 30;
+    return Math.max(0, sMin - lead);
+  }
+
+  function minutesToHHMM(totalMin) {
+    const w = ((totalMin % 1440) + 1440) % 1440;
+    return String(Math.floor(w / 60)).padStart(2, '0') + ':' + String(w % 60).padStart(2, '0');
+  }
+
   function recomputeClientPlanStates(plan) {
     if (!Array.isArray(plan) || !plan.length) return [];
     const now = new Date();
@@ -435,6 +448,11 @@
       }
       if (!foundNextActive) {
         foundNextActive = true;
+        const unlockMin = getSlotUnlockMinute(slot);
+        if (nowMin < unlockMin) {
+          const uStr = minutesToHHMM(unlockMin);
+          return { ...slot, state: 'not_yet', unlockTime: uStr, timeStatus: `เปิด ${uStr} น.` };
+        }
         return { ...slot, state: 'active' };
       }
       return { ...slot, state: 'locked' };
@@ -459,6 +477,7 @@
         const isPendingOt = slot.state === 'pending_approval';
         const isMissed = slot.state === 'missed';
         const isLeave = slot.state === 'leave';
+        const isNotYet = slot.state === 'not_yet';
         const stateCls = isActive
           ? 'state-active'
           : (isDone ? 'state-done' : (isLeave ? 'state-leave' : (isMissed ? 'state-missed' : (isPendingOt ? 'state-pending-ot' : 'state-locked'))));
@@ -466,16 +485,18 @@
         const pendingOtLabel = slot.timeStatus === 'รอ HR ตรวจสอบ' ? 'รอ HR ตรวจสอบ' : 'รอ Super อนุมัติ';
         const badgeText = isDone
           ? `✓ ${slot.scannedTime} น.`
-          : (isActive ? 'กดบันทึกเวลา' : (isLeave ? '🏖️ ลางาน' : (isMissed ? '❌ ขาดงาน' : (isPendingOt ? `🔒 ${pendingOtLabel}` : 'รอคิว'))));
+          : (isActive ? 'กดบันทึกเวลา' : (isLeave ? '🏖️ ลางาน' : (isMissed ? '❌ ขาดงาน' : (isNotYet ? `⏳ เปิด ${slot.unlockTime || ''} น.` : (isPendingOt ? `🔒 ${pendingOtLabel}` : 'รอคิว')))));
         const subText = isDone
           ? `เวลา ${slot.scheduledTime} น. · ${slot.timeStatus || 'บันทึกแล้ว'}`
           : (isLeave
             ? `เวลา ${slot.scheduledTime} น. · ${slot.leaveType || 'ลางาน'} (${slot.leaveDuration || 'เต็มวัน'}${slot.leaveStatus === 'รออนุมัติ' ? ' · รออนุมัติ' : ''})`
             : (isMissed
               ? `เวลา ${slot.scheduledTime} น. · เลยช่วงเวลาแล้ว (ไม่สามารถสแกนย้อนหลังได้)`
-              : (isPendingOt
-                ? `เวลา ${slot.scheduledTime} น. · ${pendingOtLabel} (ยังไม่สามารถกดได้)`
-                : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`)));
+              : (isNotYet
+                ? `เวลา ${slot.scheduledTime} น. · ยังไม่ถึงเวลา (เปิดให้กดตั้งแต่ ${slot.unlockTime || ''} น.)`
+                : (isPendingOt
+                  ? `เวลา ${slot.scheduledTime} น. · ${pendingOtLabel} (ยังไม่สามารถกดได้)`
+                  : `เวลา ${slot.scheduledTime} น.${slot.otNote ? ' · ' + slot.otNote : ''}`))));
 
         return `
           <button type="button" class="seq-btn ${stateCls} ${otCls}" data-slot-key="${escapeHtml(slot.key)}" ${isActive ? '' : 'disabled'}>
