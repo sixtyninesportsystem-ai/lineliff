@@ -81,7 +81,7 @@
     refreshGpsBtn: $('refreshGpsBtn'), requestGpsPermBtn: $('requestGpsPermBtn'), privilegedGpsNote: $('privilegedGpsNote'),
     scanProgressBadge: $('scanProgressBadge'), sequentialButtonsList: $('sequentialButtonsList'),
     openLeaveTodayBtn: $('openLeaveTodayBtn'), openLeaveAdvanceBtn: $('openLeaveAdvanceBtn'), myLeavesList: $('myLeavesList'),
-    leaveModal: $('leaveModal'), leaveModalTitle: $('leaveModalTitle'), leaveForm: $('leaveForm'),
+    leaveModal: $('leaveModal'), leaveModalTitle: $('leaveModalTitle'), leavePreviewImg: $('leavePreviewImg'), leaveForm: $('leaveForm'),
     leaveTypeSelect: $('leaveTypeSelect'), leaveDurationSelect: $('leaveDurationSelect'),
     leaveCustomTimeWrap: $('leaveCustomTimeWrap'), leaveStartTime: $('leaveStartTime'), leaveEndTime: $('leaveEndTime'),
     leaveStartDate: $('leaveStartDate'), leaveEndDate: $('leaveEndDate'), leaveReasonInput: $('leaveReasonInput'),
@@ -508,6 +508,24 @@
       .join('');
   }
 
+  function getLeaveImageUrl(leaveType) {
+    if (leaveType === 'ลากิจ') return 'leave-personal.jpg?v=20261225v1';
+    if (leaveType === 'ลาป่วย') return 'leave-sick.jpg?v=20261225v1';
+    if (leaveType === 'ลาพักร้อน') return 'leave-vacation.jpg?v=20261225v1';
+    return '';
+  }
+
+  function updateLeavePreviewImage() {
+    if (!el.leavePreviewImg || !el.leaveTypeSelect) return;
+    const url = getLeaveImageUrl(el.leaveTypeSelect.value);
+    if (url) {
+      el.leavePreviewImg.src = url;
+      el.leavePreviewImg.classList.remove('hidden');
+    } else {
+      el.leavePreviewImg.classList.add('hidden');
+    }
+  }
+
   function openLeaveModal(mode) {
     if (!el.leaveModal) return;
     const today = new Date();
@@ -523,6 +541,7 @@
     el.leaveDurationSelect.value = 'เต็มวัน';
     el.leaveCustomTimeWrap.classList.add('hidden');
     el.leaveReasonInput.value = '';
+    updateLeavePreviewImage();
     el.leaveModal.classList.remove('hidden');
   }
 
@@ -2265,6 +2284,9 @@
     if (el.openLeaveTodayBtn) el.openLeaveTodayBtn.addEventListener('click', () => openLeaveModal('today'));
     if (el.openLeaveAdvanceBtn) el.openLeaveAdvanceBtn.addEventListener('click', () => openLeaveModal('advance'));
     if (el.leaveCancelBtn) el.leaveCancelBtn.addEventListener('click', () => el.leaveModal.classList.add('hidden'));
+    if (el.leaveTypeSelect) {
+      el.leaveTypeSelect.addEventListener('change', updateLeavePreviewImage);
+    }
     if (el.leaveDurationSelect) {
       el.leaveDurationSelect.addEventListener('change', () => {
         el.leaveCustomTimeWrap.classList.toggle('hidden', el.leaveDurationSelect.value !== 'ระบุเวลาเอง');
@@ -2278,11 +2300,12 @@
     if (el.leaveForm) {
       el.leaveForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const chosenType = el.leaveTypeSelect.value;
         el.leaveSubmitBtn.disabled = true;
         const r = await apiCall({
           action: 'requestLeave',
           userId: state.user.userId,
-          leaveType: el.leaveTypeSelect.value,
+          leaveType: chosenType,
           durationType: el.leaveDurationSelect.value,
           startDate: el.leaveStartDate.value,
           endDate: el.leaveEndDate.value,
@@ -2291,11 +2314,17 @@
           reason: el.leaveReasonInput.value.trim()
         });
         el.leaveSubmitBtn.disabled = false;
-        showAlert(r.ok ? 'ส่งคำขอลางานสำเร็จ' : 'ไม่สำเร็จ', r.message || r.error, r.ok ? 'success' : 'danger');
         if (r.ok) {
           el.leaveModal.classList.add('hidden');
           if (r.todayPlan) { state.todayPlan = r.todayPlan; renderSequentialButtons(); }
           if (r.myLeaves) { state.myLeaves = r.myLeaves; renderMyLeaves(); }
+          const lvImg = getLeaveImageUrl(chosenType);
+          const extraNote = chosenType === 'ลาป่วย'
+            ? '\nพักผ่อนเยอะๆ หายไวๆ นะครับ 🤒'
+            : (chosenType === 'ลาพักร้อน' ? '\nเที่ยวและพักผ่อนให้เต็มที่นะครับ 🏖️' : '');
+          showAlert(`ส่งคำขอ${chosenType}สำเร็จ`, `${r.message || 'บันทึกคำขอลางานเรียบร้อยแล้ว'}${extraNote}`, 'success', lvImg);
+        } else {
+          showAlert('ไม่สำเร็จ', r.message || r.error, 'danger');
         }
       });
     }
