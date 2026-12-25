@@ -1991,7 +1991,7 @@ body.view-pc #superPendingBanner {
 }
 
 body.view-pc .manage-menu-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 8px;
 }
 
@@ -2040,6 +2040,77 @@ body.view-pc .modal-card {
   margin: 0 auto 12px;
   border: 2px solid #fca5a5;
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+
+/* Daily Alerts Center & Filter Chips (HR & Super) */
+.alert-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.alert-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.alert-chip .chip-cnt {
+  background: #f1f5f9;
+  color: var(--text);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.alert-chip.active {
+  background: var(--sport-navy);
+  border-color: var(--sport-navy);
+  color: #ffffff;
+}
+
+.alert-chip.active .chip-cnt {
+  background: var(--sport-orange);
+  color: #ffffff;
+}
+
+.alert-item-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-left: 4px solid #dc2626;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alert-item-card.cat-no_scan { border-left-color: #dc2626; background: #fef2f2; }
+.alert-item-card.cat-late { border-left-color: #d97706; background: #fffbeb; }
+.alert-item-card.cat-early_out { border-left-color: #ea580c; background: #fff7ed; }
+.alert-item-card.cat-missed_slot { border-left-color: #e11d48; background: #fff1f2; }
+.alert-item-card.cat-leave { border-left-color: #0284c7; background: #f0f9ff; }
+.alert-item-card.cat-ot_mismatch { border-left-color: #7c3aed; background: #f5f3ff; }
+
+body.view-pc #alertsCenterList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+body.view-pc #alertsCenterList > .empty-state {
+  grid-column: 1 / -1;
 }
 
 .batch-approve-bar {

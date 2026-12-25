@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261225v1" />
+  <link rel="stylesheet" href="styles.css?v=20261225v2" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -287,6 +287,7 @@
             <button class="manage-menu-btn" data-panel="panelHistory" id="menuHistory" type="button">📋 ประวัติบันทึกเวลา</button>
             <button class="manage-menu-btn" data-panel="panelRetro" id="menuRetro" type="button">⏪ บันทึกเวลาย้อนหลัง</button>
             <button class="manage-menu-btn" data-panel="panelOt" id="menuOt" type="button">⚡ เปิด OT <span id="menuOtBadge" class="badge-count hidden">0</span></button>
+            <button class="manage-menu-btn" data-panel="panelAlerts" id="menuAlerts" type="button">🔔 แจ้งเตือน</button>
             <button class="manage-menu-btn hidden" data-panel="panelApprovals" id="menuApprovals" type="button">✅ รายการรออนุมัติ <span id="menuApprovalBadge" class="badge-count hidden">0</span></button>
             <button class="manage-menu-btn hidden" data-panel="panelPayroll" id="menuPayroll" type="button">💰 รายการจ่ายเงิน(สรุป)</button>
           </div>
@@ -544,6 +545,29 @@
           </div>
         </section>
 
+        <!-- ========== หน้า 4B: แจ้งเตือนรายวัน (HR & Super — Filter แยกประเภทได้) ========== -->
+        <section id="panelAlerts" class="card hidden">
+          <div class="card-title">
+            <span>🔔 แจ้งเตือนรายวัน (HR &amp; Super)</span>
+            <button id="reloadAlertsBtn" class="btn btn-outline btn-sm" type="button">รีโหลด</button>
+          </div>
+          <div class="filter-row" style="grid-template-columns: 1fr auto; margin-bottom: 10px;">
+            <input id="alertsDateInput" class="form-input" type="date" aria-label="เลือกวันที่ดูแจ้งเตือน" />
+            <span id="alertsTotalPill" class="status-pill pending" style="align-self: center;">0 รายการ</span>
+          </div>
+          <div id="alertsFilterBar" class="alert-filter-bar" role="group" aria-label="กรองประเภทแจ้งเตือน">
+            <button type="button" class="alert-chip active" data-cat="all">ทั้งหมด <span class="chip-cnt">0</span></button>
+            <button type="button" class="alert-chip" data-cat="no_scan">🚫 ยังไม่สแกนเลย <span class="chip-cnt">0</span></button>
+            <button type="button" class="alert-chip" data-cat="late">⏰ เข้าสาย <span class="chip-cnt">0</span></button>
+            <button type="button" class="alert-chip" data-cat="early_out">🏃 ออกก่อนเวลา <span class="chip-cnt">0</span></button>
+            <button type="button" class="alert-chip" data-cat="missed_slot">❌ เลยช่วงเวลา <span class="chip-cnt">0</span></button>
+            <button type="button" class="alert-chip" data-cat="leave">🏖️ ลางาน <span class="chip-cnt">0</span></button>
+          </div>
+          <div id="alertsCenterList" class="log-list">
+            <div class="empty-state">กำลังโหลดรายการแจ้งเตือน...</div>
+          </div>
+        </section>
+
         <!-- ========== หน้า 5: รายการรออนุมัติ (เฉพาะ Super) ========== -->
         <section id="panelApprovals" class="card hidden">
           <div class="card-title">
@@ -755,7 +779,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261225v1"></script>
-  <script src="app.js?v=20261225v1"></script>
+  <script src="config.js?v=20261225v2"></script>
+  <script src="app.js?v=20261225v2"></script>
 </body>
 </html>

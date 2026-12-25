@@ -56,7 +56,9 @@
     otMode: 'ปกติ', // 'ปกติ' | 'ย้อนหลัง'
     myDashMode: 'day',
     adminDashMode: 'day',
-    adminDashboard: null
+    adminDashboard: null,
+    dailyAlerts: [],
+    alertFilter: 'all'
   };
 
   // ==========================================================================
@@ -101,9 +103,12 @@
     myStatIncome: $('myStatIncome'), myDashIncomeBar: $('myDashIncomeBar'), myDashLateInfo: $('myDashLateInfo'), myDashDaysList: $('myDashDaysList'),
 
     menuEmployees: $('menuEmployees'), menuHistory: $('menuHistory'), menuRetro: $('menuRetro'),
-    menuOt: $('menuOt'), menuOtBadge: $('menuOtBadge'), menuApprovals: $('menuApprovals'), menuApprovalBadge: $('menuApprovalBadge'), menuPayroll: $('menuPayroll'),
+    menuOt: $('menuOt'), menuOtBadge: $('menuOtBadge'), menuAlerts: $('menuAlerts'),
+    menuApprovals: $('menuApprovals'), menuApprovalBadge: $('menuApprovalBadge'), menuPayroll: $('menuPayroll'),
     panelEmployees: $('panelEmployees'), panelHistory: $('panelHistory'), panelRetro: $('panelRetro'),
-    panelOt: $('panelOt'), panelApprovals: $('panelApprovals'), panelPayroll: $('panelPayroll'),
+    panelOt: $('panelOt'), panelAlerts: $('panelAlerts'), panelApprovals: $('panelApprovals'), panelPayroll: $('panelPayroll'),
+    alertsDateInput: $('alertsDateInput'), reloadAlertsBtn: $('reloadAlertsBtn'),
+    alertsTotalPill: $('alertsTotalPill'), alertsFilterBar: $('alertsFilterBar'), alertsCenterList: $('alertsCenterList'),
 
     empTabScheduleBtn: $('empTabScheduleBtn'), empTabProfileBtn: $('empTabProfileBtn'), empTabGpsBtn: $('empTabGpsBtn'),
     empScheduleSection: $('empScheduleSection'), empProfileSection: $('empProfileSection'), empGpsSection: $('empGpsSection'),
@@ -207,6 +212,7 @@
     if (el.userOtDate) el.userOtDate.value = today;
     el.adminDailyDate.value = today;
     el.adminDailyMonth.value = month;
+    if (el.alertsDateInput) el.alertsDateInput.value = today;
     el.payoutFilterDate.value = '';
   }
 
@@ -2015,8 +2021,31 @@
     if (mode === 'day' && d.lateAlerts && d.lateAlerts.length) {
       el.adminDailyAlertBox.classList.remove('hidden');
       el.adminDailyAlertBox.className = 'admin-alert-inline';
-      el.adminDailyAlertBox.innerHTML = `<strong>🔔 แจ้งเตือนวันที่ ${escapeHtml(d.period)}</strong><br/>` +
-        d.lateAlerts.map((a) => `• <strong>${escapeHtml(a.name)}</strong>: ${escapeHtml(a.alertText)}`).join('<br/>');
+      const renderInlineAlerts = (cat) => {
+        const filtered = cat === 'all' ? d.lateAlerts : d.lateAlerts.filter((a) => (a.category || 'other') === cat);
+        const rowsHtml = filtered.length
+          ? filtered.map((a) => `• <strong>${escapeHtml(a.name)}</strong>: ${escapeHtml(a.alertText)}`).join('<br/>')
+          : '<span style="color:#64748b;">ไม่มีรายการในหมวดนี้</span>';
+        const bodyEl = el.adminDailyAlertBox.querySelector('.inline-alert-rows');
+        if (bodyEl) bodyEl.innerHTML = rowsHtml;
+      };
+      el.adminDailyAlertBox.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <strong>🔔 แจ้งเตือนวันที่ ${escapeHtml(d.period)} (${d.lateAlerts.length} รายการ)</strong>
+          <select class="form-select inline-alert-filter" style="width:auto; padding:3px 8px; font-size:11.5px;">
+            <option value="all">ทุกประเภท</option>
+            <option value="no_scan">🚫 ยังไม่สแกนเลย</option>
+            <option value="late">⏰ เข้าสาย</option>
+            <option value="early_out">🏃 ออกก่อนเวลา</option>
+            <option value="missed_slot">❌ เลยช่วงเวลา</option>
+            <option value="leave">🏖️ ลางาน</option>
+          </select>
+        </div>
+        <div class="inline-alert-rows"></div>
+      `;
+      renderInlineAlerts('all');
+      const sel = el.adminDailyAlertBox.querySelector('.inline-alert-filter');
+      if (sel) sel.addEventListener('change', () => renderInlineAlerts(sel.value));
     } else {
       el.adminDailyAlertBox.classList.add('hidden');
     }
@@ -2468,6 +2497,18 @@
     el.reloadAdminDailyBtn.addEventListener('click', loadAdminDailySummary);
     el.exportAdminDailyCsvBtn.addEventListener('click', exportAdminDailyCsv);
     el.loadPayoutsBtn.addEventListener('click', loadPayoutsHistory);
+
+    // Daily Alerts Center (HR & Super)
+    if (el.reloadAlertsBtn) el.reloadAlertsBtn.addEventListener('click', loadDailyAlerts);
+    if (el.alertsDateInput) el.alertsDateInput.addEventListener('change', loadDailyAlerts);
+    if (el.alertsFilterBar) {
+      el.alertsFilterBar.querySelectorAll('.alert-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.alertFilter = chip.dataset.cat || 'all';
+          renderDailyAlerts();
+        });
+      });
+    }
   }
 
   // ==========================================================================
@@ -2488,9 +2529,79 @@
     if (tabId === 'tabManage') switchManagePanel('panelEmployees');
   }
 
+  // ==========================================================================
+  // HR & Super: หน้าแจ้งเตือนรายวันพร้อม Filter แยกประเภท
+  // ==========================================================================
+  const ALERT_CAT_LABELS = {
+    no_scan: '🚫 ยังไม่สแกนเลย',
+    late: '⏰ เข้าสาย',
+    early_out: '🏃 ออกก่อนเวลา',
+    missed_slot: '❌ เลยช่วงเวลา',
+    leave: '🏖️ ลางาน',
+    ot_mismatch: '⚠️ OT ผิดปกติ'
+  };
+
+  async function loadDailyAlerts() {
+    if (!el.alertsCenterList) return;
+    el.alertsCenterList.innerHTML = '<div class="empty-state">กำลังโหลดรายการแจ้งเตือน...</div>';
+    const dateVal = (el.alertsDateInput && el.alertsDateInput.value) || getLocalDateIso(new Date());
+    const res = await apiCall({ action: 'getDailyAlerts', userId: state.user.userId, date: dateVal });
+    if (!res.ok) {
+      el.alertsCenterList.innerHTML = `<div class="empty-state">${escapeHtml(res.error || 'โหลดแจ้งเตือนไม่สำเร็จ')}</div>`;
+      return;
+    }
+    state.dailyAlerts = res.alerts || [];
+    renderDailyAlerts();
+  }
+
+  function renderDailyAlerts() {
+    if (!el.alertsCenterList) return;
+    const all = state.dailyAlerts || [];
+    const counts = { all: all.length, no_scan: 0, late: 0, early_out: 0, missed_slot: 0, leave: 0, ot_mismatch: 0 };
+    all.forEach((a) => {
+      const c = a.category || 'missed_slot';
+      if (counts[c] !== undefined) counts[c]++;
+    });
+
+    if (el.alertsTotalPill) el.alertsTotalPill.textContent = `${all.length} รายการ`;
+    if (el.alertsFilterBar) {
+      el.alertsFilterBar.querySelectorAll('.alert-chip').forEach((chip) => {
+        const cat = chip.dataset.cat;
+        chip.classList.toggle('active', cat === state.alertFilter);
+        const cntEl = chip.querySelector('.chip-cnt');
+        if (cntEl) cntEl.textContent = counts[cat] || 0;
+      });
+    }
+
+    const filtered = state.alertFilter === 'all'
+      ? all
+      : all.filter((a) => (a.category || 'missed_slot') === state.alertFilter);
+
+    if (!filtered.length) {
+      el.alertsCenterList.innerHTML = '<div class="empty-state">✅ ไม่มีรายการแจ้งเตือนในหมวดนี้</div>';
+      return;
+    }
+
+    el.alertsCenterList.innerHTML = filtered
+      .map((a) => {
+        const cat = a.category || 'missed_slot';
+        const badge = ALERT_CAT_LABELS[cat] || '🔔 แจ้งเตือน';
+        return `
+          <div class="alert-item-card cat-${escapeHtml(cat)}">
+            <div class="user-row-top">
+              <div class="log-main">${escapeHtml(a.name)} <span style="font-size:11px; color:#64748b;">(${escapeHtml(a.department || '-')})</span></div>
+              <span class="status-pill ${cat === 'leave' ? 'approved' : 'pending'}" style="font-size:10.5px;">${escapeHtml(badge)}</span>
+            </div>
+            <div class="approval-meta">${escapeHtml(a.alertText)}</div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function switchManagePanel(panelId) {
-    [el.panelEmployees, el.panelHistory, el.panelRetro, el.panelOt, el.panelApprovals, el.panelPayroll].forEach((p) => {
-      p.classList.toggle('hidden', p.id !== panelId);
+    [el.panelEmployees, el.panelHistory, el.panelRetro, el.panelOt, el.panelAlerts, el.panelApprovals, el.panelPayroll].forEach((p) => {
+      if (p) p.classList.toggle('hidden', p.id !== panelId);
     });
     document.querySelectorAll('.manage-menu-btn').forEach((b) => b.classList.toggle('active', b.dataset.panel === panelId));
 
@@ -2498,6 +2609,7 @@
     if (panelId === 'panelHistory') loadReports();
     if (panelId === 'panelRetro') { loadRetroSlotOptions(); loadRetroRequests(); }
     if (panelId === 'panelOt') loadOtRequests();
+    if (panelId === 'panelAlerts') loadDailyAlerts();
     if (panelId === 'panelApprovals') loadPendingApprovals();
     if (panelId === 'panelPayroll') loadAdminDailySummary();
   }
@@ -2829,6 +2941,7 @@
       case 'getPendingApprovals': return { ok: true, pendingUsers: db.users.filter((u) => u.status === 'pending'), pendingOts: db.otRequests.filter((o) => o.status === 'รออนุมัติ'), pendingRetros: db.retroRequests.filter((r) => r.status === 'รออนุมัติ'), pendingLeaves: (db.leaves || []).filter((l) => l.status === 'รออนุมัติ') };
       case 'getPayouts': return { ok: true, items: db.payouts };
       case 'savePayout': { db.payouts.unshift({ payId: 'PAY' + Date.now().toString().slice(-5), ...p, name: (db.users.find((u) => u.userId === p.targetUserId) || {}).name || '-', paidDate: formatDateTimeFull(new Date()), superName: me.name }); saveDemoDb(db); return { ok: true, message: 'บันทึกการจ่ายเงินแล้ว' }; }
+      case 'getDailyAlerts': return { ok: true, date: p.date || today, alerts: [{ category: 'late', userId: 'U_DEMO_USER', name: 'นิว', department: 'ฝ่ายผลิต', alertText: 'เข้า 08:15 น. (สาย 15 นาที)' }, { category: 'no_scan', userId: 'U_DEMO_HR', name: 'นนท์', department: 'บุคคล (HR)', alertText: 'ยังไม่สแกนเลย (เลย 08:00 น. มาแล้ว 2 ชม.)' }] };
       case 'getDashboard': return { ok: true, dashboard: { scope: p.scope, mode: p.mode, period: p.date || p.month || today, totals: { totalWorkDays: 0, totalLateDays: 0, totalOtHours: 0, totalOtPay: 0, totalEstimatedPay: 0 }, lateAlerts: [], employees: db.users.filter((u) => u.status === 'approved').map((u) => ({ ...u, workDays: 0, lateDays: 0, lateMinutes: 0, otHours: 0, otPay: 0, baseEarned: 0, extraEarned: 0, estimatedPay: 0, days: [] })) } };
       default: return { ok: true };
     }
