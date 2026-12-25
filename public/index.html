@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261225v2" />
+  <link rel="stylesheet" href="styles.css?v=20261225v3" />
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body>
@@ -172,8 +172,8 @@
           </div>
         </div>
 
-        <!-- ปุ่มสแกนแบบเรียงลำดับตามตารางงาน (สีเขียว = กดได้ปุ่มเดียว, สีเทา = เห็นแต่กดไม่ได้) -->
-        <div class="card">
+        <!-- ปุ่มสแกนแบบเรียงลำดับตามตารางงาน (สีเขียว = กดได้ปุ่มเดียว, สีเทา = เห็นแต่กดไม่ได้ — ซ่อนสำหรับ Super) -->
+        <div id="scanSectionCard" class="card">
           <div class="card-title">
             <span>ลำดับการลงเวลาวันนี้</span>
             <span id="scanProgressBadge" style="font-size: 12px; color: #059669; font-weight: 600;">0/4</span>
@@ -190,7 +190,7 @@
         </div>
 
         <!-- ขอทำ OT ด้วยตนเอง (พนักงานส่งไปให้ HR ตรวจสอบ -> HR ส่งต่อ Super อนุมัติ) -->
-        <div class="card">
+        <div id="userOtSectionCard" class="card">
           <div class="card-title">
             <span>⚡ ขอทำ OT (ส่งให้ HR ตรวจสอบ)</span>
             <button id="toggleUserOtFormBtn" class="btn btn-outline btn-sm" type="button">+ ขอทำ OT</button>
@@ -779,7 +779,7 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261225v2"></script>
-  <script src="app.js?v=20261225v2"></script>
+  <script src="config.js?v=20261225v3"></script>
+  <script src="app.js?v=20261225v3"></script>
 </body>
 </html>

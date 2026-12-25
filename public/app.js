@@ -81,6 +81,7 @@
     gpsRadiusLabel: $('gpsRadiusLabel'), gpsStatusBox: $('gpsStatusBox'), gpsIcon: $('gpsIcon'),
     gpsStatusText: $('gpsStatusText'), gpsDistanceText: $('gpsDistanceText'),
     refreshGpsBtn: $('refreshGpsBtn'), requestGpsPermBtn: $('requestGpsPermBtn'), privilegedGpsNote: $('privilegedGpsNote'),
+    scanSectionCard: $('scanSectionCard'), userOtSectionCard: $('userOtSectionCard'),
     scanProgressBadge: $('scanProgressBadge'), sequentialButtonsList: $('sequentialButtonsList'),
     openLeaveTodayBtn: $('openLeaveTodayBtn'), openLeaveAdvanceBtn: $('openLeaveAdvanceBtn'), myLeavesList: $('myLeavesList'),
     leaveModal: $('leaveModal'), leaveModalTitle: $('leaveModalTitle'), leavePreviewImg: $('leavePreviewImg'), leaveForm: $('leaveForm'),
@@ -335,8 +336,12 @@
 
     renderMainApp();
     showView('main');
-    switchTab('tabAttendance');
-    await checkGpsStatus();
+    if (state.user.role === 'Super') {
+      switchTab('tabManage');
+    } else {
+      switchTab('tabAttendance');
+      await checkGpsStatus();
+    }
   }
 
   // ==========================================================================
@@ -360,7 +365,10 @@
       ? `อนุญาต ${myLocs.length} จุดเช็กอิน`
       : `รัศมีไม่เกิน ${(myLocs[0] && myLocs[0].radiusMeters) || state.settings.radiusMeters} เมตร`;
 
-    // แถบเมนูด้านล่าง
+    // แถบเมนูด้านล่าง (สำหรับ Super ซ่อนแท็บลงเวลาและปุ่มสแกนทั้งหมด)
+    if (el.navAttendance) el.navAttendance.classList.toggle('hidden', isSuper);
+    if (el.scanSectionCard) el.scanSectionCard.classList.toggle('hidden', isSuper);
+    if (el.userOtSectionCard) el.userOtSectionCard.classList.toggle('hidden', isSuper);
     el.navManage.classList.toggle('hidden', !isPrivileged);
     el.navManageLabel.textContent = isSuper ? 'เมนู Super' : 'เมนู HR';
     el.privilegedGpsNote.classList.toggle('hidden', !isPrivileged);
