@@ -1990,9 +1990,13 @@
     el.myDashLateInfo.classList.toggle('hidden', me.workDays === 0);
     el.myDashLateInfo.className = 'admin-alert-inline ' + ((me.lateDeduction || 0) > 0 ? '' : 'all-ok');
     if (me.lateMinutes > 0) {
-      el.myDashLateInfo.textContent = (me.lateDeduction || 0) > 0
-        ? `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง รวม ${me.lateMinutes} นาที (ผ่อนผัน 10 นาที/วีค · หัก ${me.billableLateMinutes || 0} นาที = -${formatMoney(me.lateDeduction)} ฿)`
-        : `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง รวม ${me.lateMinutes} นาที (ไม่เกิน 10 นาที ผ่อนผันไม่หักเงิน)`;
+      if (me.payType === 'monthly') {
+        el.myDashLateInfo.textContent = `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง รวม ${me.lateMinutes} นาที (พนักงานเงินเดือน · ไม่หักเงิน)`;
+      } else if ((me.lateDeduction || 0) > 0) {
+        el.myDashLateInfo.textContent = `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง รวม ${me.lateMinutes} นาที (เกิน 10 นาที/วีค · หักเต็ม ${me.billableLateMinutes || me.lateMinutes} นาที = -${formatMoney(me.lateDeduction)} ฿)`;
+      } else {
+        el.myDashLateInfo.textContent = `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง รวม ${me.lateMinutes} นาที (ไม่เกิน 10 นาที ผ่อนผันไม่หักเงิน)`;
+      }
     } else {
       el.myDashLateInfo.textContent = '✅ เข้างานตรงเวลาครบทุกวันในช่วงนี้';
     }
@@ -2101,14 +2105,21 @@
         const lateMins = Number(emp.lateMinutes || 0);
         const lateDed = Number(emp.lateDeduction || 0);
         const billMins = Number(emp.billableLateMinutes || 0);
-        const lateChipHtml = lateDed > 0
-          ? `<span class="metric-chip" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">⏰ สายรวม ${lateMins} นาที · หัก ${billMins} นาที (-${formatMoney(lateDed)} ฿)</span>`
-          : (lateMins > 0
-            ? `<span class="metric-chip" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;">⏰ สายรวม ${lateMins} นาที (ผ่อนผัน ≤10 นาที · ไม่หัก)</span>`
-            : `<span class="metric-chip" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">✅ สายรวม 0 นาที</span>`);
-        const payoutNote = lateDed > 0
-          ? `หักมาสายรวม ${lateMins} นาที (ผ่อนผัน 10 นาที/วีค · หัก ${billMins} นาที = -${formatMoney(lateDed)} ฿)`
-          : (lateMins > 0 ? `สายรวม ${lateMins} นาที (อยู่ในเกณฑ์ผ่อนผัน ≤10 นาที)` : '');
+        const isMonthly = emp.payType === 'monthly';
+        const lateChipHtml = isMonthly
+          ? (lateMins > 0
+            ? `<span class="metric-chip" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;">⏰ สายรวม ${lateMins} นาที (เงินเดือน · ไม่หักสาย)</span>`
+            : `<span class="metric-chip" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">✅ สายรวม 0 นาที</span>`)
+          : (lateDed > 0
+            ? `<span class="metric-chip" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">⏰ สายรวม ${lateMins} นาที · หักเต็ม ${billMins} นาที (-${formatMoney(lateDed)} ฿)</span>`
+            : (lateMins > 0
+              ? `<span class="metric-chip" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;">⏰ สายรวม ${lateMins} นาที (ผ่อนผัน ≤10 นาที · ไม่หัก)</span>`
+              : `<span class="metric-chip" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">✅ สายรวม 0 นาที</span>`));
+        const payoutNote = isMonthly
+          ? (lateMins > 0 ? `สายรวม ${lateMins} นาที (เงินเดือน · ไม่หักสาย)` : '')
+          : (lateDed > 0
+            ? `หักมาสายรวม ${lateMins} นาที (เกิน 10 นาที/วีค · หักเต็ม ${billMins} นาที = -${formatMoney(lateDed)} ฿)`
+            : (lateMins > 0 ? `สายรวม ${lateMins} นาที (อยู่ในเกณฑ์ผ่อนผัน ≤10 นาที)` : ''));
         return `
           <div class="daily-emp-card">
             <div class="daily-emp-top">
