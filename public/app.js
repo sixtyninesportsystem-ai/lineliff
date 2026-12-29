@@ -1981,16 +1981,21 @@
 
     if (me.workDays > 0 || ((mode === 'month' || isHalf) && (me.estimatedPay || 0) > 0)) {
       el.myDashIncomeBar.classList.remove('hidden');
-      el.myDashIncomeBar.innerHTML = `<span>💰 รายได้${escapeHtml(formatPeriodLabel(mode, d.period))}</span><span>${formatMoney(me.estimatedPay || 0)} ฿</span>`;
+      const dedBadge = (me.lateDeduction || 0) > 0 ? ` <small style="font-weight:500;color:#fecaca;">(หักมาสาย -${formatMoney(me.lateDeduction)} ฿)</small>` : '';
+      el.myDashIncomeBar.innerHTML = `<span>💰 รายได้สุทธิ${escapeHtml(formatPeriodLabel(mode, d.period))}${dedBadge}</span><span>${formatMoney(me.estimatedPay || 0)} ฿</span>`;
     } else {
       el.myDashIncomeBar.classList.add('hidden');
     }
 
     el.myDashLateInfo.classList.toggle('hidden', me.workDays === 0);
-    el.myDashLateInfo.className = 'admin-alert-inline ' + (me.lateMinutes > 0 ? '' : 'all-ok');
-    el.myDashLateInfo.textContent = me.lateMinutes > 0
-      ? `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง (รวม ${formatDurationThai(me.lateMinutes)})`
-      : '✅ เข้างานตรงเวลาครบทุกวันในช่วงนี้';
+    el.myDashLateInfo.className = 'admin-alert-inline ' + ((me.lateDeduction || 0) > 0 ? '' : 'all-ok');
+    if (me.lateMinutes > 0) {
+      el.myDashLateInfo.textContent = (me.lateDeduction || 0) > 0
+        ? `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง รวม ${me.lateMinutes} นาที (ผ่อนผัน 10 นาที/วีค · หัก ${me.billableLateMinutes || 0} นาที = -${formatMoney(me.lateDeduction)} ฿)`
+        : `⏰ ช่วงนี้สาย ${me.lateDays} ครั้ง รวม ${me.lateMinutes} นาที (ไม่เกิน 10 นาที ผ่อนผันไม่หักเงิน)`;
+    } else {
+      el.myDashLateInfo.textContent = '✅ เข้างานตรงเวลาครบทุกวันในช่วงนี้';
+    }
 
     if (!me.days || !me.days.length) {
       el.myDashDaysList.innerHTML = '<div class="empty-state">ยังไม่มีประวัติในช่วงที่เลือก</div>';
@@ -2045,7 +2050,10 @@
     el.adminStatOtPay.textContent = formatMoney(d.totals.totalOtPay || 0);
 
     el.adminTotalPayrollBar.classList.remove('hidden');
-    el.adminTotalPayrollBar.innerHTML = `<span>💰 ยอดทำจ่ายรวม (${escapeHtml(formatPeriodLabel(mode, d.period))})</span><span>${formatMoney(d.totals.totalEstimatedPay || 0)} ฿</span>`;
+    const totalDedNote = (d.totals.totalLateDeduction || 0) > 0
+      ? ` <small style="font-weight:500;color:#fecaca;">(หักมาสายรวม -${formatMoney(d.totals.totalLateDeduction)} ฿)</small>`
+      : '';
+    el.adminTotalPayrollBar.innerHTML = `<span>💰 ยอดทำจ่ายรวม (${escapeHtml(formatPeriodLabel(mode, d.period))})${totalDedNote}</span><span>${formatMoney(d.totals.totalEstimatedPay || 0)} ฿</span>`;
 
     if (mode === 'day' && d.lateAlerts && d.lateAlerts.length) {
       el.adminDailyAlertBox.classList.remove('hidden');
@@ -2090,6 +2098,17 @@
           : `<div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:5px 9px;font-size:11px;color:#64748b;">🏦 ยังไม่ระบุเลขบัญชีธนาคาร</div>`;
 
         const payTypeLabel = mode === 'half1' ? 'งวด 1' : (mode === 'half2' ? 'งวด 2' : 'ทั้งเดือน');
+        const lateMins = Number(emp.lateMinutes || 0);
+        const lateDed = Number(emp.lateDeduction || 0);
+        const billMins = Number(emp.billableLateMinutes || 0);
+        const lateChipHtml = lateDed > 0
+          ? `<span class="metric-chip" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">⏰ สายรวม ${lateMins} นาที · หัก ${billMins} นาที (-${formatMoney(lateDed)} ฿)</span>`
+          : (lateMins > 0
+            ? `<span class="metric-chip" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;">⏰ สายรวม ${lateMins} นาที (ผ่อนผัน ≤10 นาที · ไม่หัก)</span>`
+            : `<span class="metric-chip" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">✅ สายรวม 0 นาที</span>`);
+        const payoutNote = lateDed > 0
+          ? `หักมาสายรวม ${lateMins} นาที (ผ่อนผัน 10 นาที/วีค · หัก ${billMins} นาที = -${formatMoney(lateDed)} ฿)`
+          : (lateMins > 0 ? `สายรวม ${lateMins} นาที (อยู่ในเกณฑ์ผ่อนผัน ≤10 นาที)` : '');
         return `
           <div class="daily-emp-card">
             <div class="daily-emp-top">
@@ -2097,7 +2116,7 @@
                 <img class="emp-avatar" src="${escapeHtml(avatarSrc)}" alt="" />
                 <div>
                   <div class="log-main">${escapeHtml(emp.name)} <span style="font-weight:400;color:#64748b;">(${escapeHtml(emp.department)})</span></div>
-                  <div class="log-sub">มาทำงาน ${emp.workDays} วัน · สาย ${emp.lateDays} ครั้ง · OT ${emp.otHours} ชม.</div>
+                  <div class="log-sub">มาทำงาน ${emp.workDays} วัน · สาย ${emp.lateDays} ครั้ง (รวม ${lateMins} นาที) · OT ${emp.otHours} ชม.</div>
                 </div>
               </div>
               <span class="metric-chip money">${formatMoney(emp.estimatedPay || 0)} ฿</span>
@@ -2107,7 +2126,8 @@
               <span class="metric-chip">ฐาน: ${formatMoney(emp.baseEarned || 0)} ฿</span>
               <span class="metric-chip ot">ค่า OT: ${formatMoney(emp.otPay || 0)} ฿</span>
               <span class="metric-chip">พิเศษ: ${formatMoney(emp.extraEarned || 0)} ฿</span>
-              ${mode !== 'day' ? `<button type="button" class="btn btn-primary btn-sm record-payout-btn" data-uid="${escapeHtml(emp.userId)}" data-period="${escapeHtml(d.period)}" data-type="${payTypeLabel}" data-base="${emp.baseEarned || 0}" data-ot="${emp.otPay || 0}" data-extra="${emp.extraEarned || 0}" data-net="${emp.estimatedPay || 0}">บันทึกจ่ายแล้ว</button>` : ''}
+              ${lateChipHtml}
+              ${mode !== 'day' ? `<button type="button" class="btn btn-primary btn-sm record-payout-btn" data-uid="${escapeHtml(emp.userId)}" data-period="${escapeHtml(d.period)}" data-type="${payTypeLabel}" data-base="${emp.baseEarned || 0}" data-ot="${emp.otPay || 0}" data-extra="${emp.extraEarned || 0}" data-net="${emp.estimatedPay || 0}" data-note="${escapeHtml(payoutNote)}">บันทึกจ่ายแล้ว</button>` : ''}
             </div>
           </div>
         `;
@@ -2134,6 +2154,7 @@
           otPay: btn.dataset.ot,
           extraEarned: btn.dataset.extra,
           netPay: btn.dataset.net,
+          note: btn.dataset.note || '',
           status: 'จ่ายแล้ว'
         });
         btn.disabled = false;
