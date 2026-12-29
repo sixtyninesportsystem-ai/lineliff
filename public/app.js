@@ -2391,23 +2391,36 @@
       el.leaveForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const chosenType = el.leaveTypeSelect.value;
+        const durationVal = el.leaveDurationSelect.value;
+        const startDateVal = el.leaveStartDate.value;
+        const endDateVal = el.leaveEndDate.value;
+        const startTimeVal = el.leaveStartTime ? el.leaveStartTime.value : '';
+        const endTimeVal = el.leaveEndTime ? el.leaveEndTime.value : '';
+        const reasonVal = el.leaveReasonInput.value.trim();
         el.leaveSubmitBtn.disabled = true;
         const r = await apiCall({
           action: 'requestLeave',
           userId: state.user.userId,
           leaveType: chosenType,
-          durationType: el.leaveDurationSelect.value,
-          startDate: el.leaveStartDate.value,
-          endDate: el.leaveEndDate.value,
-          startTime: el.leaveStartTime ? el.leaveStartTime.value : '',
-          endTime: el.leaveEndTime ? el.leaveEndTime.value : '',
-          reason: el.leaveReasonInput.value.trim()
+          durationType: durationVal,
+          startDate: startDateVal,
+          endDate: endDateVal,
+          startTime: startTimeVal,
+          endTime: endTimeVal,
+          reason: reasonVal
         });
         el.leaveSubmitBtn.disabled = false;
         if (r.ok) {
           el.leaveModal.classList.add('hidden');
           if (r.todayPlan) { state.todayPlan = r.todayPlan; renderSequentialButtons(); }
           if (r.myLeaves) { state.myLeaves = r.myLeaves; renderMyLeaves(); }
+          const dateRangeTxt = (endDateVal && endDateVal !== startDateVal) ? `${startDateVal} ถึง ${endDateVal}` : startDateVal;
+          const durTxt = (durationVal === 'ระบุเวลาเอง' && startTimeVal && endTimeVal)
+            ? `ระบุเวลา (${startTimeVal}–${endTimeVal} น.)`
+            : durationVal;
+          await sendLiffTextMessage(
+            `🏖️ ส่งคำขอ${chosenType}สำเร็จ\nชื่อ: ${state.user.name}\nรหัส: ${r.leaveId || '-'}\nวันที่: ${dateRangeTxt}\nช่วงเวลา: ${durTxt}\nเหตุผล: ${reasonVal || '-'}\nสถานะ: รออนุมัติ`
+          );
           const lvImg = getLeaveImageUrl(chosenType);
           const extraNote = chosenType === 'ลาป่วย'
             ? '\nพักผ่อนเยอะๆ หายไวๆ นะครับ 🤒'
@@ -2430,23 +2443,30 @@
       });
       el.userOtForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const otDate = el.userOtDate.value;
+        const otStart = el.userOtStart.value;
+        const otEnd = el.userOtEnd.value;
+        const otNote = el.userOtNote.value.trim();
         el.userOtSubmitBtn.disabled = true;
         const r = await apiCall({
           action: 'requestOtByUser',
           userId: state.user.userId,
-          date: el.userOtDate.value,
-          startTime: el.userOtStart.value,
-          endTime: el.userOtEnd.value,
-          note: el.userOtNote.value.trim()
+          date: otDate,
+          startTime: otStart,
+          endTime: otEnd,
+          note: otNote
         });
         el.userOtSubmitBtn.disabled = false;
-        showAlert(r.ok ? 'ส่งคำขอ OT สำเร็จ' : 'ไม่สามารถส่งคำขอได้', r.message || r.error, r.ok ? 'success' : 'danger');
         if (r.ok) {
           el.userOtNote.value = '';
           el.userOtForm.classList.add('hidden');
           if (r.todayPlan) { state.todayPlan = r.todayPlan; renderSequentialButtons(); }
           if (r.myOtRequests) { state.myOtRequests = r.myOtRequests; renderMyOtRequests(); }
+          await sendLiffTextMessage(
+            `🕒 ส่งคำขอเปิด OT สำเร็จ\nชื่อ: ${state.user.name}\nรหัส: ${r.otId || '-'}\nวันที่: ${otDate}\nเวลา: ${otStart} – ${otEnd} น.\nเหตุผล/งาน: ${otNote || '-'}\nสถานะ: รอ HR ตรวจสอบ`
+          );
         }
+        showAlert(r.ok ? 'ส่งคำขอ OT สำเร็จ' : 'ไม่สามารถส่งคำขอได้', r.message || r.error, r.ok ? 'success' : 'danger');
       });
     }
 
@@ -3011,14 +3031,20 @@
   // ==========================================================================
   // Utilities & LINE Chat Confirmation (Free via liff.sendMessages)
   // ==========================================================================
-  async function sendLiffAttendanceMessage(record) {
+  async function sendLiffTextMessage(text) {
     if (state.isDemo || typeof liff === 'undefined' || !liff.isInClient()) return { sent: false };
     const ctx = liff.getContext ? liff.getContext() : null;
     if (ctx && ctx.type && !['utou', 'group', 'room'].includes(ctx.type)) return { sent: false };
     try {
-      await liff.sendMessages([{ type: 'text', text: `✅ บันทึก${record.type}สำเร็จ\nชื่อ: ${record.name}\nเวลา: ${record.timestamp}\nสถานะ: ${record.timeStatus || '-'}` }]);
+      await liff.sendMessages([{ type: 'text', text: String(text || '') }]);
       return { sent: true };
     } catch (_) { return { sent: false }; }
+  }
+
+  async function sendLiffAttendanceMessage(record) {
+    return sendLiffTextMessage(
+      `✅ บันทึก${record.type}สำเร็จ\nชื่อ: ${record.name}\nเวลา: ${record.timestamp}\nสถานะ: ${record.timeStatus || '-'}`
+    );
   }
 
   function showAlert(title, message, type, imageUrl) {
